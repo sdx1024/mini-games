@@ -19,6 +19,7 @@ npm run dev
 |---|---|
 | `npm run build` | 类型检查并打包到 `dist/`，`dist/` 是纯静态网页，放到任何静态网站（如 GitHub Pages）都能玩 |
 | `npm run preview` | 本地预览打包结果 |
+| `npm run build:single` | 打包成一个独立的 `dist-single/index.html`，可以直接发给别人双击打开试玩 |
 | `npm run balance` | 不开画面，用 6 种打法自动打完每一关，输出胜负和剩余生命，用来调难度。`npm run balance 2` 只跑第 2 关 |
 
 如果某台设备不支持 WebGL，在网址后面加 `?canvas` 改用 Canvas 方式渲染。
