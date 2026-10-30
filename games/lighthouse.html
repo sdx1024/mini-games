@@ -824,7 +824,7 @@ const G={
   shake:0,zoomPulse:0,goldBounce:0,lifeShake:0,
   menu:null,rallyMode:null,gullMode:false,
   gullCd:0,banner:null,hintText:null,hintT:0,
-  hints:{build:false,guard:false,hero:false},
+  hints:{build:false,guard:false,hero:false,skill:false,gull:false},glow:null,skillHold:null,gullAim:null,hover:null,
   pressT:{},livesLost:0,builtOnce:false,totalKills:0,
   heroSelected:false,drag:null,moveMark:null,hintQ:[],seen:{},enemyCard:null,toast:null
 };
@@ -871,7 +871,7 @@ function resetGame(){
   G.spawnQueue.length=0;G.gull=null;G.gullCd=0;G.gullMode=false;G.rallyMode=null;
   G.menu=null;G.shake=0;G.zoomPulse=0;G.goldBounce=0;G.lifeShake=0;
   G.banner=null;G.hintText=null;G.hintT=0;
-  G.hints={build:false,guard:false,hero:false};
+  G.hints={build:false,guard:false,hero:false,skill:false,gull:false};G.glow=null;G.skillHold=null;G.gullAim=null;
   G.pressT={};G.livesLost=0;G.builtOnce=false;G.totalKills=0;
   G.heroSelected=false;G.drag=null;G.moveMark=null;G.hintQ=[];G.seen={};G.enemyCard=null;G.toast=null;
   G.plots=PLOT_POS.map(p=>({x:p[0],y:p[1],tower:null,pulse:Math.random()*TAU}));
@@ -1370,9 +1370,7 @@ function updateHero(dt){
     if(h.calm>3) h.hp=Math.min(h.maxHp,h.hp+10*dt);
   }
 }
-function heroSkill(){
-  const h=G.hero;
-  if(!h||h.hp<=0||h.skillCd>0) return;
+function skillAim(h){
   let best=null,bd=1e9;
   for(const e of G.enemies){
     if(e.dead) continue;
@@ -1380,19 +1378,27 @@ function heroSkill(){
     if(dd<320&&dd<bd){bd=dd;best=e;}
   }
   const ang=best?Math.atan2(best.y-h.y,best.x-h.x):(h.face>0?0:Math.PI);
-  h.skillCd=20;
-  h.beam={ang,t:0.55};
-  h.face=Math.cos(ang)>0?1:-1;
+  const hits=[];
   for(const e of G.enemies){
     if(e.dead) continue;
     const dd=dist(h.x,h.y,e.x,e.y);
     if(dd>280) continue;
     const a=Math.atan2(e.y-h.y,e.x-h.x);
-    let da=((a-ang+Math.PI*3)%TAU)-Math.PI;
-    if(Math.abs(da)<0.62){
-      damageEnemy(e,42+h.level*16,'magic');
-      if(!e.dead) e.stun=1.5;
-    }
+    const da=((a-ang+Math.PI*3)%TAU)-Math.PI;
+    if(Math.abs(da)<0.62) hits.push(e);
+  }
+  return {ang,hits};
+}
+function heroSkill(){
+  const h=G.hero;
+  if(!h||h.hp<=0||h.skillCd>0) return;
+  const {ang,hits}=skillAim(h);
+  h.skillCd=20;
+  h.beam={ang,t:0.55};
+  h.face=Math.cos(ang)>0?1:-1;
+  for(const e of hits){
+    damageEnemy(e,42+h.level*16,'magic');
+    if(!e.dead) e.stun=1.5;
   }
   G.shake=6;
   AU.beam();
@@ -1687,6 +1693,19 @@ function sim(dt){
   if(G.banner){ G.banner.t+=dt; if(G.banner.t>G.banner.dur) G.banner=null; }
   if(G.enemyCard){ G.enemyCard.t+=dt; if(G.enemyCard.t>G.enemyCard.dur) G.enemyCard=null; }
   if(G.toast){ G.toast.t-=dt; if(G.toast.t<=0) G.toast=null; }
+  if(G.glow){ G.glow.t-=dt; if(G.glow.t<=0) G.glow=null; }
+  if(G.phase==='wave'&&!G.hintText){
+    const h=G.hero;
+    if(!G.hints.skill&&h&&h.hp>0&&h.skillCd<=0&&G.enemies.some(e=>!e.dead&&dist(e.x,e.y,h.x,h.y)<260)){
+      G.hints.skill=true;
+      showHint('敌人来了！点下面的「灯光」照它们',6);
+      G.glow={id:'skill',t:6};
+    }else if(!G.hints.gull&&G.hints.skill&&G.gullCd<=0&&G.enemies.filter(e=>!e.dead).length>=5){
+      G.hints.gull=true;
+      showHint('敌人太多？点右下角「海鸥」帮忙',6);
+      G.glow={id:'gull',t:6};
+    }
+  }
   if(G.moveMark){ G.moveMark.t-=dt; if(G.moveMark.t<=0) G.moveMark=null; }
 
   if(G.phase==='prep'){
@@ -3436,7 +3455,8 @@ function drawHeroPanel(){
     c.restore();
     txt(c,Math.ceil(h.skillCd)+'',sx,sy+2,18,'#fff8e8','center',true);
   }
-  addCircleHit(sx,sy,sr+8,()=>{ heroSkill(); },'heroskill');
+  btnLabel(c,'灯光',sx,sy+sr+14,G.glow&&G.glow.id==='skill',sr);
+  addCircleHit(sx,sy,sr+8,()=>{ if(G.hero.hp<=0){ AU.snap(); showToast('守望人复活后才能用',sx+60,sy-50,'#ff9a9a'); } else if(G.hero.skillCd>0){ AU.snap(); showToast('还要等 '+Math.ceil(G.hero.skillCd)+' 秒',sx+40,sy-50,'#ff9a9a'); } },'heroskill');
 }
 
 function drawGullButton(){
@@ -3483,8 +3503,9 @@ function drawGullButton(){
     c.restore();
     txt(c,Math.ceil(G.gullCd)+'',x,y+2,24,'#fff8e8','center',true);
   }
+  btnLabel(c,'海鸥',x,y+r+16,G.glow&&G.glow.id==='gull',r);
   addCircleHit(x,y,r+8,()=>{
-    if(G.gullCd>0) { AU.snap(); return; }
+    if(G.gullCd>0) { AU.snap(); showToast('还要等 '+Math.ceil(G.gullCd)+' 秒',x-30,y-60,'#ff9a9a'); return; }
     G.gullMode=!G.gullMode;
     G.menu=null;
     G.rallyMode=null;
@@ -3492,6 +3513,16 @@ function drawGullButton(){
   },'gull');
 }
 
+function btnLabel(c,s,x,y,glow,r){
+  if(glow){
+    const k=0.5+0.5*Math.sin(G.vt*8);
+    c.save();
+    c.strokeStyle='rgba(255,230,110,'+(0.5+0.5*k)+')'; c.lineWidth=4+k*3;
+    ell(c,x,y-r-14-(s==='海鸥'?2:0),r+10+k*5,r+10+k*5); c.stroke();
+    c.restore();
+  }
+  txt(c,s,x,y,16,'#fff8e8','center',true);
+}
 function parchment(c,x,y,w,h,R){
   c.fillStyle='rgba(10,6,2,0.35)';
   rr(c,x+3,y+6,w,h,R); c.fill();
@@ -3507,7 +3538,8 @@ function drawHintBubble(){
   if(!G.hintText||G.menu) return;
   const c=ctx;
   const x=76,y=1052;
-  const w=310,h=66;
+  c.font='700 24px "PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif';
+  const w=clamp(c.measureText(G.hintText).width+48,310,W-x-16),h=66;
   c.save();
   c.globalAlpha=clamp(G.hintT*1.5,0,1);
   parchment(c,x,y,w,h,16);
@@ -3606,7 +3638,8 @@ function drawEnemyCard(top){
 }
 function drawModeHint(){
   let s=null;
-  if(G.gullMode) s='点击地面召唤海鸥 · 再点按钮取消';
+  if(G.skillHold) s=G.skillHold.over?'松手放灯光 · 手指移开可取消':'已取消，移回按钮上可继续';
+  else if(G.gullMode) s=G.gullAim?'松手召唤海鸥 · 虚线圈内都会被啄':'点地面召唤海鸥 · 按住可拖动瞄准';
   else if(G.rallyMode) s='点击虚线圈内的道路，设置集结点';
   else if(G.heroSelected) s='点击地面，守望人会走过去';
   if(!s) return;
@@ -3618,9 +3651,55 @@ function drawModeHint(){
   c.restore();
   txt(c,s,W/2,y+24,19,'#ffe066','center',true);
 }
+function drawSkillPreview(){
+  const c=ctx;
+  const h=G.hero;
+  if(G.skillHold&&h&&h.hp>0){
+    const {ang,hits}=skillAim(h);
+    const on=G.skillHold.over;
+    c.save();
+    c.globalAlpha=on?1:0.4;
+    const ox=h.x,oy=h.y-20;
+    c.beginPath();
+    c.moveTo(ox,oy);
+    c.arc(ox,oy,280,ang-0.62,ang+0.62);
+    c.closePath();
+    c.fillStyle='rgba(255,236,150,0.22)'; c.fill();
+    c.setLineDash([12,8]); c.lineDashOffset=-G.vt*30;
+    c.strokeStyle='#ffe066'; c.lineWidth=3; c.stroke();
+    c.setLineDash([]);
+    for(const e of hits){
+      c.strokeStyle='#ffe066'; c.lineWidth=3;
+      ell(c,e.x,e.y+2,e.r+6,(e.r+6)*0.45); c.stroke();
+    }
+    c.restore();
+    txt(c,hits.length?('能照到 '+hits.length+' 个敌人'):'附近没有敌人',ox,oy-70,20,hits.length?'#ffe066':'#ff9a9a','center',true);
+  }
+  if(G.gullMode){
+    const a=G.gullAim||G.hover;
+    if(a&&a.y<1110){
+      let n=0;
+      for(const e of G.enemies){ if(!e.dead&&dist(a.x,a.y,e.x,e.y)<118) n++; }
+      c.save();
+      c.fillStyle='rgba(255,255,255,0.16)';
+      ell(c,a.x,a.y,118,118); c.fill();
+      c.setLineDash([12,8]); c.lineDashOffset=-G.vt*30;
+      c.strokeStyle='#ffffff'; c.lineWidth=3; c.stroke();
+      c.setLineDash([]);
+      for(const e of G.enemies){
+        if(e.dead||dist(a.x,a.y,e.x,e.y)>=118) continue;
+        c.strokeStyle='#ffe066'; c.lineWidth=3;
+        ell(c,e.x,e.y+2,e.r+6,(e.r+6)*0.45); c.stroke();
+      }
+      c.restore();
+      if(G.gullAim) txt(c,n?('能啄到 '+n+' 个敌人'):'这里没有敌人',a.x,a.y-132,20,n?'#ffe066':'#ff9a9a','center',true);
+    }
+  }
+}
 function drawWorldMarks(){
   const c=ctx;
   const h=G.hero;
+  drawSkillPreview();
   if(G.drag&&G.drag.moved&&h&&h.hp>0){
     c.save();
     c.strokeStyle='rgba(255,236,140,0.9)'; c.lineWidth=4;
@@ -3897,6 +3976,22 @@ canvas.addEventListener('pointerdown',function(e){
   e.preventDefault();
   AU.init();
   const p=toLogical(e);
+  if(G.state==='playing'){
+    const hb=hitTest(p.x,p.y);
+    const h=G.hero;
+    if(hb&&hb.id==='heroskill'&&h&&h.hp>0&&h.skillCd<=0){
+      G.skillHold={id:e.pointerId,cx:hb.cx,cy:hb.cy,r:hb.r,over:true};
+      G.menu=null;G.gullMode=false;G.rallyMode=null;
+      try{ canvas.setPointerCapture(e.pointerId); }catch(err){}
+      AU.snap();
+      return;
+    }
+    if(G.gullMode&&!hb){
+      G.gullAim={id:e.pointerId,x:p.x,y:p.y};
+      try{ canvas.setPointerCapture(e.pointerId); }catch(err){}
+      return;
+    }
+  }
   if(heroGrab(p.x,p.y)){
     G.drag={x:p.x,y:p.y,sx:p.x,sy:p.y,moved:false,id:e.pointerId};
     try{ canvas.setPointerCapture(e.pointerId); }catch(err){}
@@ -3906,6 +4001,17 @@ canvas.addEventListener('pointerdown',function(e){
 },{passive:false});
 canvas.addEventListener('pointermove',function(e){
   e.preventDefault();
+  const p0=toLogical(e);
+  if(e.pointerType==='mouse') G.hover=p0;
+  if(G.skillHold&&G.skillHold.id===e.pointerId){
+    const k=G.skillHold;
+    k.over=dist(p0.x,p0.y,k.cx,k.cy)<=k.r+16;
+    return;
+  }
+  if(G.gullAim&&G.gullAim.id===e.pointerId){
+    G.gullAim.x=p0.x;G.gullAim.y=p0.y;
+    return;
+  }
   const d=G.drag;
   if(!d||d.id!==e.pointerId) return;
   const p=toLogical(e);
@@ -3913,6 +4019,18 @@ canvas.addEventListener('pointermove',function(e){
   if(dist(d.sx,d.sy,p.x,p.y)>14) d.moved=true;
 },{passive:false});
 function endDrag(e){
+  if(G.skillHold&&G.skillHold.id===e.pointerId){
+    const k=G.skillHold;
+    G.skillHold=null;
+    if(G.state==='playing'&&k.over) heroSkill();
+    return;
+  }
+  if(G.gullAim&&G.gullAim.id===e.pointerId){
+    const a=G.gullAim;
+    G.gullAim=null;
+    if(G.state==='playing'&&G.gullMode) castGull(a.x,a.y);
+    return;
+  }
   const d=G.drag;
   if(!d||d.id!==e.pointerId) return;
   G.drag=null;
@@ -3921,7 +4039,12 @@ function endDrag(e){
   else{ G.heroSelected=!G.heroSelected; AU.snap(); }
 }
 canvas.addEventListener('pointerup',endDrag);
-canvas.addEventListener('pointercancel',function(e){ if(G.drag&&G.drag.id===e.pointerId) G.drag=null; });
+canvas.addEventListener('pointercancel',function(e){
+  if(G.drag&&G.drag.id===e.pointerId) G.drag=null;
+  if(G.skillHold&&G.skillHold.id===e.pointerId) G.skillHold=null;
+  if(G.gullAim&&G.gullAim.id===e.pointerId) G.gullAim=null;
+});
+canvas.addEventListener('pointerleave',function(e){ if(e.pointerType==='mouse') G.hover=null; });
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
 document.addEventListener('touchmove',function(e){ e.preventDefault(); },{passive:false});
 document.addEventListener('gesturestart',e=>e.preventDefault());
