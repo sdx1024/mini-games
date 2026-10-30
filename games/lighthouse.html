@@ -706,7 +706,7 @@ const ETYPES={
   loach:{hp:36,speed:80,dmg:5,gold:9,armor:0,r:14,name:'泥鳅怪',col:'#6fd0bb'},
   octo:{hp:110,speed:26,dmg:7,gold:22,armor:0,r:20,name:'章鱼巫师',col:'#a26ada'},
   flyer:{hp:52,speed:62,dmg:6,gold:15,armor:0,r:16,name:'飞鱼',col:'#4fb6e8',flying:true},
-  turtle:{hp:260,speed:28,dmg:16,gold:30,armor:0.60,r:22,name:'铁壳海龟',col:'#7d8b8f'},
+  turtle:{hp:260,speed:28,dmg:16,gold:30,armor:0.55,r:22,name:'铁壳海龟',col:'#7d8b8f'},
   boss:{hp:1250,speed:24,dmg:34,gold:200,armor:0.20,r:40,name:'寄居蟹将军',col:'#d8543f',boss:true}
 };
 const EINFO={
@@ -714,18 +714,18 @@ const EINFO={
   loach:'跑得飞快，但身子很脆',
   octo:'会朝塔喷墨让它变慢，优先干掉！',
   flyer:'会飞！卫兵和烟火炮台都打不到',
-  turtle:'铁壳挡掉 60% 物理伤害，用烟火炮台轰它',
+  turtle:'铁壳挡掉一半多物理伤害，用烟火炮台轰它',
   boss:'血很厚，半血时缩壳无敌，还会跺脚震退卫兵'
 };
 const WAVES=[
-  {name:'潮水初探',hp:1.1,dmg:1.0,groups:[{type:'crab',n:8,gap:1.5,start:0.8}]},
-  {name:'泥泞小径',hp:1.5,dmg:1.2,groups:[{type:'crab',n:8,gap:1.3,start:0.5},{type:'loach',n:8,gap:0.9,start:5}]},
-  {name:'墨色低语',hp:2.0,dmg:1.4,groups:[{type:'loach',n:10,gap:0.8,start:0.5},{type:'crab',n:8,gap:1.2,start:3},{type:'octo',n:2,gap:4,start:10}]},
-  {name:'海面的影子',hp:2.7,dmg:1.6,groups:[{type:'crab',n:8,gap:1.2,start:0.5},{type:'flyer',n:10,gap:0.9,start:3},{type:'loach',n:8,gap:0.7,start:12}]},
-  {name:'铁壳行军',hp:3.4,dmg:1.8,groups:[{type:'turtle',n:4,gap:3.2,start:0.5},{type:'crab',n:10,gap:1.0,start:2},{type:'octo',n:2,gap:5,start:9}]},
-  {name:'涨潮时分',hp:4.1,dmg:2.0,groups:[{type:'loach',n:12,gap:0.6,start:0.5},{type:'crab',n:10,gap:1.0,start:2},{type:'octo',n:3,gap:3,start:6},{type:'flyer',n:10,gap:0.8,start:9},{type:'turtle',n:3,gap:3,start:12}]},
-  {name:'深海大军',hp:4.8,dmg:2.2,groups:[{type:'turtle',n:6,gap:2.4,start:0.5},{type:'flyer',n:12,gap:0.7,start:3},{type:'crab',n:14,gap:0.8,start:5},{type:'octo',n:4,gap:3,start:8},{type:'loach',n:12,gap:0.5,start:15}]},
-  {name:'将军登陆',hp:5.5,dmg:2.4,groups:[{type:'crab',n:10,gap:0.9,start:0.5},{type:'loach',n:10,gap:0.6,start:3},{type:'turtle',n:3,gap:3,start:5},{type:'boss',n:1,gap:1,start:8},{type:'flyer',n:10,gap:0.8,start:12},{type:'octo',n:3,gap:3,start:14}]}
+  {name:'潮水初探',hp:1.0,dmg:1.0,groups:[{type:'crab',n:8,gap:1.5,start:0.8}]},
+  {name:'泥泞小径',hp:1.35,dmg:1.15,groups:[{type:'crab',n:8,gap:1.3,start:0.5},{type:'loach',n:8,gap:0.9,start:5}]},
+  {name:'墨色低语',hp:1.8,dmg:1.3,groups:[{type:'loach',n:10,gap:0.8,start:0.5},{type:'crab',n:8,gap:1.2,start:3},{type:'octo',n:2,gap:4,start:10}]},
+  {name:'海面的影子',hp:2.4,dmg:1.45,groups:[{type:'crab',n:8,gap:1.2,start:0.5},{type:'flyer',n:10,gap:0.9,start:3},{type:'loach',n:8,gap:0.7,start:12}]},
+  {name:'铁壳行军',hp:2.9,dmg:1.6,groups:[{type:'turtle',n:4,gap:3.2,start:0.5},{type:'crab',n:10,gap:1.0,start:2},{type:'octo',n:2,gap:5,start:9}]},
+  {name:'涨潮时分',hp:3.5,dmg:1.75,groups:[{type:'loach',n:12,gap:0.6,start:0.5},{type:'crab',n:10,gap:1.0,start:2},{type:'octo',n:3,gap:3,start:6},{type:'flyer',n:10,gap:0.8,start:9},{type:'turtle',n:3,gap:3,start:12}]},
+  {name:'深海大军',hp:4.1,dmg:1.9,groups:[{type:'turtle',n:6,gap:2.4,start:0.5},{type:'flyer',n:12,gap:0.7,start:3},{type:'crab',n:14,gap:0.8,start:5},{type:'octo',n:4,gap:3,start:8},{type:'loach',n:12,gap:0.5,start:15}]},
+  {name:'将军登陆',hp:4.6,dmg:2.05,groups:[{type:'crab',n:10,gap:0.9,start:0.5},{type:'loach',n:10,gap:0.6,start:3},{type:'turtle',n:3,gap:3,start:5},{type:'boss',n:1,gap:1,start:8},{type:'flyer',n:10,gap:0.8,start:12},{type:'octo',n:3,gap:3,start:14}]}
 ];
 const PREP_TIME=18;
 
