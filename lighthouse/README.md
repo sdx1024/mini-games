@@ -1,0 +1,41 @@
+# 灯塔守望（Phaser 3 版）
+
+原创卡通塔防。三关战役：灯塔小路 → 渔村码头 → 礁石海湾，每关按丢失的生命评 1～3 星，进度保存在浏览器本地。
+
+## 运行
+
+需要 Node.js 18 以上。
+
+```bash
+npm install
+npm run dev
+```
+
+浏览器打开终端里显示的地址（默认 http://localhost:5173 ），手机和电脑在同一局域网时，手机也能用终端显示的局域网地址打开。
+
+其他命令：
+
+| 命令 | 作用 |
+|---|---|
+| `npm run build` | 类型检查并打包到 `dist/`，`dist/` 是纯静态网页，放到任何静态网站（如 GitHub Pages）都能玩 |
+| `npm run preview` | 本地预览打包结果 |
+| `npm run balance` | 不开画面，用 6 种打法自动打完每一关，输出胜负和剩余生命，用来调难度。`npm run balance 2` 只跑第 2 关 |
+
+如果某台设备不支持 WebGL，在网址后面加 `?canvas` 改用 Canvas 方式渲染。
+
+## 目录结构
+
+| 路径 | 内容 |
+|---|---|
+| `src/data/units.ts` | 塔和敌人的数值 |
+| `src/data/levels.ts` | 关卡：道路、石台、波次、地图装饰 |
+| `src/sim/` | 玩法逻辑（不依赖画面，可以在 Node 里运行） |
+| `src/scenes/` | 画面：启动、标题、选关地图、战斗 |
+| `src/art/` | 程序画的占位美术，以及素材清单加载 |
+| `src/audio/sfx.ts` | 合成音效和背景音乐 |
+| `public/assets/` | 放真实素材的位置，替换方法见 `public/assets/README.md` |
+| `tools/` | 平衡测试、关卡几何检查脚本 |
+
+## 换成真实美术素材
+
+所有角色、塔、地图目前都是代码画的占位图。把素材图片放进 `public/assets/`，在 `manifest.json` 里登记对应名字，启动时自动替换，不用改代码。详见 `public/assets/README.md`。

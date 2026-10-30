@@ -1,0 +1,21 @@
+{
+  "name": "lighthouse-watch",
+  "private": true,
+  "version": "0.2.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host",
+    "balance": "tsx tools/balance.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "phaser": "3.90.0"
+  },
+  "devDependencies": {
+    "tsx": "4.20.3",
+    "typescript": "5.9.3",
+    "vite": "6.4.5"
+  }
+}

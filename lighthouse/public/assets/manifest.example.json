@@ -1,0 +1,6 @@
+{
+  "_说明": "写法示例，把需要的条目抄进 manifest.json，文件路径换成你的素材",
+  "tower_harpoon_1": { "file": "towers/archer_tower_1.png", "anchor": [0.5, 0.92], "scale": 0.5 },
+  "enemy_crab": { "file": "enemies/crab_walk.png", "frameWidth": 128, "frameHeight": 128, "frames": 8, "fps": 10, "anchor": [0.5, 0.85], "scale": 0.4 },
+  "terrain_1": { "file": "maps/level1.png" }
+}

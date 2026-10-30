@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>灯塔守望</title>
+<style>
+  html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#0b2b3a;
+    -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;touch-action:none;overscroll-behavior:none;}
+  #bg{position:fixed;inset:-40px;background-size:cover;background-position:center;filter:brightness(0.5) saturate(0.9);}
+  #app{position:fixed;inset:0;}
+  #app canvas{touch-action:none;}
+</style>
+</head>
+<body>
+<div id="bg"></div>
+<div id="app"></div>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>
