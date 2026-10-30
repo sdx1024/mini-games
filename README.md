@@ -6,8 +6,7 @@
 
 | 文件 | 说明 |
 |---|---|
-| `games/lighthouse.html` | **灯塔守望**：原创卡通塔防第一关。卫兵挡路、可操控的灯塔守望人、三种可升级的塔，6 波敌人加 Boss。当前主要在打磨这一款。 |
-| `games/tower-defense.html` | **小小塔防**：赛博风迷宫塔防，7 种塔、科技树、3 张战役地图。 |
+| `games/lighthouse.html` | **灯塔守望**：原创卡通塔防。三种可升级的塔、可拖动的灯塔守望人、海鸥突袭技能，8 波敌人加 Boss。目前主做这一款。 |
 
 ## 工具
 
@@ -15,8 +14,8 @@
   - 新建：`.\ds-game.ps1 -Prompt (Get-Content -Raw -Encoding UTF8 prompts\lighthouse.txt) -Out games\lighthouse.html`
   - 修改：`.\ds-game.ps1 -Base games\lighthouse.html -Prompt "修改要求" -Out games\lighthouse.html`
   - 默认模型 `deepseek-flash`（DeepSeek-V4.1-Flash）。它会先推理，推理也占输出额度，大游戏要用 `-MaxTokens 150000` 以上。
-- `serve.ps1`：本机静态服务器，`http://localhost:8765/<文件名>` 打开 `games/` 里的游戏，用于发布前试玩测试。
-- `prompts/`：生成每个游戏时交给 DeepSeek 的完整设计需求。
+- `serve.ps1`：本机静态服务器，`http://localhost:8765/` 直接打开灯塔守望，用于发布前试玩测试。
+- `prompts/`：生成游戏时交给 DeepSeek 的最初设计需求。注意：`lighthouse.txt` 是第一版需求（6 波），之后的改动（8 波、铁壳海龟、两步确认建塔等）是在生成后直接改的代码，重新生成会丢失这些改动。
 
 ## 测试注意
 

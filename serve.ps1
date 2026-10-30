@@ -8,7 +8,7 @@ $listener.Start()
 while ($listener.IsListening) {
     $ctx = $listener.GetContext()
     $name = [Uri]::UnescapeDataString($ctx.Request.Url.AbsolutePath.TrimStart('/'))
-    if (-not $name) { $name = "tower-defense.html" }
+    if (-not $name) { $name = "lighthouse.html" }
     $path = Join-Path $root $name
     if ((Test-Path $path -PathType Leaf) -and ((Resolve-Path $path).Path.StartsWith($root))) {
         $bytes = [IO.File]::ReadAllBytes($path)
