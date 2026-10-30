@@ -1,0 +1,103 @@
+Build a premium-quality, mobile-first MAZE-BUILDING tower defense game called "小小塔防" with a cyberpunk sci-fi look. Target players are adults who play strategy games on their phones; the bar is a polished commercial indie mobile game, not a demo. All on-screen text in Simplified Chinese (small decorative English sub-labels allowed). Write well-structured code without comments, organized into clear sections (config, audio, rendering, sim, UI, meta). It will be long (2500-3500 lines is fine). Correctness and completeness matter most: every feature listed must actually work.
+
+Output format exception: do NOT include <!DOCTYPE>, <html>, <head> or <body> tags. Start with <title>小小塔防</title>, then <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">, then <style>, then markup, then one <script>. Put :root{color-scheme:dark} in the CSS. No external resources of any kind (no fonts, images, audio files, libraries).
+
+==================== 1. CORE GAMEPLAY: MAZING ====================
+- The map is an open grid (9 columns x 14 rows, square cells). Enemies enter from an entry gate on the top edge and must reach the core on the bottom edge.
+- There is NO fixed road. Towers are placed on any empty cell and BLOCK movement. Ground enemies path around towers using a flow field (BFS distance map from the core, 4-directional). Recompute the flow field whenever a tower is placed or sold.
+- Placement is REJECTED if it would completely block the route from the entry to the core, or block any ground enemy currently on the map from reaching the core. Show a red flash on the cell and a hint "不能完全封路". Also forbid building on the entry/core cells and on cells currently occupied by an enemy.
+- While choosing where to build, preview the new route as a faint dotted line before confirming.
+- Always draw the current route from entry to core as a subtle animated dotted line so the player understands their maze.
+- Enemies move smoothly cell-center to cell-center following the flow field, interpolating, with slight smoothing on turns. If the field changes, enemies re-route from their current position.
+- Some maps contain fixed obstacle blocks (rocks/ruins) that cannot be built on and block movement.
+- FLYING enemies ignore the maze and fly straight from entry to core (so the player must keep some anti-air coverage near the straight line).
+
+==================== 2. TOWERS ====================
+Tap empty cell -> bottom sheet with the build options (cost shown, disabled if unaffordable), preview of range and new route; tap a tower -> detail sheet. Each tower: levels 1 -> 2 -> 3 (linear), then at level 4 the player CHOOSES one of two specializations. Sell refunds 75% (100% if sold during the same wave break it was built in). Targeting mode per tower: 最前 / 最强 / 最近 / 最弱.
+1. 墙体 Wall block (cost 10): no attack, just a cheap maze piece. Cannot upgrade. Very important for mazing economy.
+2. 脉冲炮 Pulse (50): fast single-target, hits ground and air. Spec A 加特林 (fire rate x2.2, small spread). Spec B 穿甲轨道炮 (slow, huge damage, pierces in a line through enemies, ignores armor).
+3. 等离子迫击炮 Mortar (90): ground only, lobbed shell, splash. Spec A 集束 (splits into 5 bomblets). Spec B 熔岩 (leaves burning ground 3s).
+4. 冷却塔 Cryo (70): pulses slow in range (ground+air). Spec A 冰封 (15% freeze 1.2s, bosses immune). Spec B 脆化 (enemies in range take +30% damage).
+5. 电弧塔 Tesla (110): chain lightning 3 jumps, double vs shields, hits air. Spec A 过载 (6 jumps, no falloff). Spec B 电磁 (stun 0.5s, strips 35% shield).
+6. 防空导弹 SAM (100): AIR ONLY, homing missiles with smoke trails, high damage. Spec A 齐射 (3 missiles per volley). Spec B 破片 (missiles explode in an area).
+7. 增幅节点 Amplifier (130): no attack; buffs towers in the 8 surrounding cells: +20% damage and +10% range. Spec A 超频 (+20% fire rate instead too). Spec B 经济 (+2 credits per kill by buffed towers).
+Show tower stats with real numbers (DPS, range, special) and show what the next upgrade changes ("伤害 24 → 36").
+
+==================== 3. ENEMIES ====================
+Armor = flat reduction per hit (min 15% gets through). Shields absorb damage first and regenerate after 3s without damage.
+- 步行机甲 Mech: baseline ground.
+- 迅捷单位 Runner: fast, low HP.
+- 重装甲 Tank: slow, armor 8, high HP.
+- 护盾机 Shielder: regenerating shield.
+- 分裂体 Splitter: splits into 3 small runners on death.
+- 治疗机 Medic: heals nearby enemies 3% max HP/s (green pulse), priority target.
+- 无人机群 Drones: FLYING, fast, low HP, come in swarms.
+- 运输机 Carrier: FLYING, tanky, spawns 4 drones on death.
+- Bosses on waves 10, 20, 30 (unique silhouettes, multi-part, rotating armor plates): 10 = 巨像 (huge HP, armor), 20 = 母舰 (flying, spawns drones periodically), 30 = 奇点 (shield pulses to allies + becomes immune for 2s when hit below 50% once). Boss entrance: screen-wide warning banner "警告 · 高能反应", short slow-motion moment, red vignette.
+- Each enemy type has a distinct silhouette and readable color coding; armored ones show armor plates, shielded ones a hex shield bubble, flyers cast a soft shadow offset below them.
+
+==================== 4. WAVES & ECONOMY ====================
+- 30 waves per map, hand-authored compositions (introduce one new enemy type every few waves; mixed waves later; air waves every 4-5 waves so anti-air matters).
+- HP scaling about 1.12x per wave; kill rewards scale +4% per wave so economy keeps up.
+- Interest: at the start of each wave gain 5% of current credits (max 30) to reward saving. Show it explicitly.
+- Wave clear bonus. Calling the next wave early grants bonus credits proportional to remaining time on an auto-countdown (each wave break has a 25s countdown that auto-starts the next wave).
+- Show next-wave preview in the bottom bar: enemy icons with counts, air icon highlighted.
+
+==================== 5. SKILLS ====================
+Two active skills with cooldown sweep on buttons: 轨道打击 (tap skill then tap map; big area damage after targeting beam, CD 45s) and 全域EMP (stun all 2.5s, remove all shields, CD 70s). Tech tree can upgrade them.
+
+==================== 6. META PROGRESSION (long-term goals) ====================
+- Persist everything in localStorage (try/catch everywhere; game must work without it).
+- 3 campaign maps (different sizes of open area and obstacle layouts; entry/core positions differ), each with a 3-star rating: 1 star = clear, 2 stars = clear with >= 10 cores left, 3 stars = clear with no core lost. Map 2 unlocks after clearing map 1, map 3 after map 2.
+- 无尽模式 Endless mode unlocks after clearing any map: waves continue forever with growing HP; record best wave.
+- 科技点 Tech points earned after every run (win or lose): based on waves cleared and stars. A 科技树 screen with about 12 permanent upgrades in 3 branches (火力 / 经济 / 战术), each with 3 levels and increasing costs, e.g. +8% all tower damage, starting credits +40, interest cap +10, wall cost -3, skill cooldown -10%, +3 starting cores, unlock 7th tower (Amplifier) only via tech tree. Show owned/locked/affordable states clearly.
+- Run summary screen after a game: waves, kills, damage dealt per tower type as a horizontal bar chart, stars earned, tech points gained, and new records.
+
+==================== 7. GAME FEEL / JUICE (very important) ====================
+- Every hit gives feedback: enemy flashes white for 60ms, small knockback (ground enemies nudged back slightly along their path, not off it), floating damage numbers (aggregate per enemy per 0.25s to avoid clutter; crits/big hits larger and amber).
+- Tower recoil animation on firing, muzzle flash sprite, barrel smoothly rotates toward target (angular speed limit, not instant snap).
+- Build animation: tower drops in with scale-overshoot ease and a ring shockwave; sell animation: tower dissolves into particles; credits counter tweens to new values.
+- Kills: shatter fragments that persist briefly, scorch decal left on the ground (fades over 20s, max 60 decals, drawn to a separate decal canvas).
+- Explosions: bright core flash + expanding ring + sparks + light smoke puffs.
+- Hit-stop: 60ms freeze on boss hit milestones and on boss death; boss death = big slow-motion explosion sequence.
+- Screen shake scaled to event size; disabled when prefers-reduced-motion.
+- Core damaged: red edge vignette pulse and the core visibly cracks as lives drop.
+- Low-time UI feedback: wave countdown pulses in the last 5s.
+
+==================== 8. AUDIO (synthesized with Web Audio API) ====================
+- All sounds generated in code (oscillators + noise buffers + envelopes + filters): pulse shot, gatling, railgun, mortar launch and boom, cryo pulse, tesla zap, missile launch, enemy death, armor ping, shield hit, build, sell, upgrade, invalid placement buzz, wave start horn, boss warning siren, victory and defeat stingers, UI tap.
+- A subtle generative ambient music loop (low drone + slow arpeggio in a minor key) that intensifies (adds a pulse layer) during boss waves.
+- Audio starts on the first user gesture. Sound and music toggles in the pause/settings menu, persisted.
+- Voice limiting: at most ~10 simultaneous voices; throttle identical sounds within 40ms; small random pitch variation.
+
+==================== 9. VISUAL QUALITY ====================
+- Pre-render all tower, enemy and effect sprites ONCE at load (and on resize) to offscreen canvases with layered detail: metallic gradient bases, bevel highlights, panel lines, small blinking lights, colored emissive parts with glow. Each tower must be visually distinct and readable at 36px. Upgrade levels visibly change the sprite (extra plating, bigger barrel, brighter emissive), specializations have their own look.
+- Ground: dark tech floor with subtle procedural noise texture, panel seams, a few random decorative details (vents, cables, hazard stripes near the core), rendered once to the static layer. Obstacles as raised blocks with top faces and side shading (fake 3D).
+- Pseudo-3D: draw soft drop shadows under towers and flyers; towers have a base and a separately rotating turret.
+- Lighting: additive glow sprites for emissive parts, projectiles and explosions; a vignette over the map.
+- Palette: near-black navy base, cyan for player/tech, magenta/red for enemies, amber for credits/warnings. Restrained, high contrast, no cartoon colors. No emoji anywhere.
+- UI: dark translucent panels with chamfered corners (clip-path), 1px cyan borders, monospace numbers (font stack "SF Mono","Cascadia Mono",Consolas,monospace), system sans for Chinese. Bottom sheet slides with easing. Button press states. Minimum touch target 44px.
+- Never use shadowBlur or ctx.filter in the frame loop.
+
+==================== 10. SCREENS & FLOW ====================
+- Main menu: animated background (slow drifting grid and a few drones flying across), title 小小塔防 with subtitle "NEON PERIMETER DEFENSE", buttons: 战役 (map select with stars and lock state), 无尽模式 (locked until a map is cleared), 科技树 (shows tech points), 设置 (sound, music, screen shake toggles).
+- In game: top HUD (核心 lives, 信用点 credits with interest preview, 波次 wave and countdown), map in the middle, bottom bar (next wave button with preview + countdown, speed 1x/2x/3x, pause, two skills).
+- Pause menu: 继续 (only resumes), 重新开始, 设置, 退出到主菜单.
+- First-run tutorial: 4 short tip bubbles shown once (build a wall, the route updates, cannot fully block, call wave early for bonus). Can be skipped.
+- Game over / victory goes to the run summary screen (section 6).
+
+==================== 11. CORRECTNESS RULES ====================
+- Any enemy whose HP reaches 0 from any source dies exactly once and pays exactly once (dead flag).
+- One click handler per button; no duplicate listeners on restart; restart resets ALL state and UI.
+- Game over and victory trigger once.
+- Pathing: never let a ground enemy get stuck; if somehow a cell becomes unreachable, the enemy walks straight to the nearest reachable cell.
+- When building the sheet UI, do not rebuild DOM on every credits change; just toggle disabled states, so taps are never lost.
+- Pausing or the page being hidden (visibilitychange) pauses the sim and suspends audio; resuming continues.
+
+==================== 12. TECHNICAL ====================
+- requestAnimationFrame with dt capped at 0.05; fixed-step sim (1/60) with accumulator; speed 2x/3x runs more steps.
+- Canvas uses devicePixelRatio (cap 2); handle resize/orientation, recompute layout and re-render static layers and sprites; all game logic in grid units.
+- Layers: static ground canvas, decal canvas, main dynamic canvas.
+- Pointer Events; touch-action:none on the game area; prevent page zoom/scroll; disable text selection and tap highlight. Menus may scroll vertically.
+- Performance on mid-range phones: object pools for particles/projectiles/damage numbers, cap particles at 300, cap decals, avoid per-frame allocations in hot loops.
+- Respect safe-area insets on the outer app container only (not twice).

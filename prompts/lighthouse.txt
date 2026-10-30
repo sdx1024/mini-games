@@ -1,0 +1,75 @@
+Build ONE polished level of an ORIGINAL cartoon-fantasy tower defense game called "灯塔守望" (Lighthouse Watch). It is a small "vertical slice": few features, but every feature must feel great — juicy, lively, readable, satisfying. Quality bar: a charming commercial mobile tower defense with hand-drawn-looking cartoon art, bold outlines, lively animation and lots of little details. Target players are adults; the look is cartoony and charming but stylish, NOT crude or childish clip-art.
+
+All on-screen text in Simplified Chinese. Original setting only — do not reference any existing game.
+
+Output format: do NOT include <!DOCTYPE>, <html>, <head> or <body> tags. Start with <title>灯塔守望</title>, then <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">, then <style>, then markup, then one <script>. No external resources at all (no images, fonts, audio files, libraries). Write clean, well-organized code without comments. Length 2000-3000 lines is fine. Every listed feature must work.
+
+=== SETTING ===
+A small coastal kingdom on green cliffs. At high tide, deep-sea creatures crawl ashore and march up a winding dirt road toward the lighthouse on the hill. The player defends the lighthouse.
+
+=== ART DIRECTION (everything drawn procedurally with Canvas 2D) ===
+- Cartoon style: chunky shapes, dark brown/near-black outlines (2-3px at native size), flat colors with one soft shade and one highlight, rounded forms, slightly exaggerated proportions (big heads/hands, small legs).
+- Warm, saturated but harmonious palette: grass greens, sandy road, blue-teal sea, warm wood and stone, sunset-orange accents. Enemies in sea colors (coral red, purple, teal, sickly green).
+- Terrain (pre-rendered once to an offscreen canvas): grassy cliffs with color variation and grass tufts, a winding dirt road with darker edges and pebbles, the sea along one side with animated foam lines and gentle wave shimmer (animate the water layer separately), trees (round canopy with highlight), bushes, rocks, flowers, a wooden fence, a small house or two, and the lighthouse at the end of the road (animated rotating light beam, shown subtly).
+- Build plots: round stone platforms with a small flag, visible on the terrain; slightly glow/pulse when the player has enough gold for the cheapest tower.
+- Characters: draw each unit as a layered puppet (body, head, limbs, weapon) so they can animate: walk cycle (bobbing + leg swing), attack swing, hit recoil (squash), death (fall + fade, leave a small puff), idle breathing. Every unit has a soft oval shadow.
+- Towers: detailed cartoon buildings (wood, stone, roof tiles, banners) and visibly CHANGE at each of 3 levels (bigger, extra parts, more ornate, flags, glowing details). Tower attacks are animated (crossbowman on top aims and shoots, cannon recoils with smoke puff).
+- Camera: the whole level fits the screen (portrait phone first; also fits landscape/desktop by letterboxing with a matching sea-colored background). Design the level in a fixed logical space of 720x1280 and scale it to fit.
+- Effects: arrows/harpoons with arcs, fireworks shells with sparkling trails and colorful bursts, hit sparks, floating damage numbers in a cartoon font style (bold, outlined), gold coins popping out of killed enemies and flying to the gold counter, dust puffs when units run, small screen shake on big explosions.
+- Never use shadowBlur or ctx.filter in the frame loop; pre-render static things.
+
+=== LEVEL ===
+- One handcrafted level: the road enters from the sea shore at the bottom-left, winds up the cliff in 3-4 curves, and ends at the lighthouse at the top. Path defined as a smooth curve (Catmull-Rom through control points), enemies follow it with slight lateral offsets so groups look natural.
+- 9 build plots placed beside the road at strategic bends.
+- 6 waves, each hand-authored and announced with a banner. A "开战" flag button at the road entrance shows the next wave's enemy icons; tapping it early gives bonus gold (shown on the button) and starts the wave.
+- Lives: 20 hearts. Starting gold: 220.
+- Win after wave 6 → victory screen with 1-3 stars (3 = no lives lost, 2 = lost <= 5, 1 = survived). Lose → defeat screen. Both offer 重新开始.
+
+=== TOWERS (tap a build plot → radial menu around the plot with tower icons and prices; tap a built tower → radial menu with upgrade (shows price) and sell) ===
+1. 卫兵哨所 Guard Post (cost 70): spawns 3 shield guards who walk to a rally point on the road near the tower and BLOCK enemies. Blocking rules: each guard can engage 1 enemy; an engaged enemy stops walking and fights the guard in melee. Guards have HP, regenerate slowly when not fighting, and respawn 10s after dying (walk out from the tower). The player can move the rally point: in the tower menu choose "集结点" then tap a spot on the road within the tower's range. Levels: more HP, better armor, damage; level 3 guards get helmets with plumes and bigger shields.
+2. 鱼叉弩塔 Harpoon Tower (cost 80): fast single-target ranged physical damage; can hit flying enemies. Levels increase damage, fire rate, range; visual upgrades (taller, more crossbowmen).
+3. 烟火炮台 Firework Battery (cost 120): slow, lobbed shell, area damage; cannot hit flying enemies. Colorful explosion. Levels increase damage and radius.
+Upgrade costs roughly 1x then 1.5x the base cost. Sell refunds 70%. Show range circle when a tower menu is open.
+
+=== HERO: 灯塔守望人 (Lighthouse Keeper) ===
+- A sturdy old keeper with a raincoat and a big lantern. Starts near the lighthouse.
+- Tap the hero to select (selection ring), then tap anywhere on the road/grass to move him there (he walks with a dust-puff walk animation, path straight-line). He automatically fights nearby enemies in melee (lantern swing) and also blocks one enemy like a guard.
+- HP bar; when he dies he respawns at the lighthouse after 15s (show countdown on his portrait).
+- Skill 「灯光照射」: button on his portrait in the HUD (cooldown 20s): a cone of light from the hero towards the nearest enemy group dealing damage and stunning 1.5s, with a bright beam effect.
+- Hero gains XP from kills and levels up to 5 during the level (level up: golden flash + "升级!" text; +HP +damage).
+
+=== GLOBAL SKILL ===
+- 「海鸥突袭」 (cooldown 40s): tap the skill button then tap a spot on the road: a flock of seagulls swoops in from off-screen and dives at the area, dealing damage over 1.5s with feathers flying. Cancel by tapping the button again.
+
+=== ENEMIES (each with distinct silhouette and personality) ===
+- 螃蟹兵 Crab Soldier: walks sideways (!), medium HP, armor (reduces physical damage 30%), snaps claws when attacking.
+- 泥鳅怪 Loach: fast, low HP, slippery wiggle animation, never stops to fight guards (passes through blockers 50% of the time? no — keep simple: it CAN be blocked but has low damage).
+- 章鱼巫师 Octopus Shaman: slow, stays behind; every 6s squirts ink at the nearest tower within range, making it shoot 50% slower for 4s (tower shows ink splats). Priority target.
+- 飞鱼 Flying Fish: FLYING (ignores guards; only harpoon towers and the hero's skill hit it), arcs through the air.
+- Boss 寄居蟹将军 Hermit Crab General (wave 6): huge, carries a giant shell; when HP drops below 50% he retreats into the shell for 3s becoming invulnerable then continues; stomps knock guards back. Boss intro: camera slight zoom-pulse, banner "寄居蟹将军 登陆！".
+- Enemies attack guards/hero in melee when blocked; reaching the lighthouse costs 1 life (boss 5) with a lighthouse shake.
+
+=== GAME FEEL (most important) ===
+- Units visibly fight each other: guards and enemies face each other, swing, hit flash, knockback a few px, damage numbers.
+- Pacing: wave 1 should be easy and teach; waves ramp up; wave 4 introduces flyers; wave 5 is a tough mixed wave; wave 6 boss.
+- Fast-forward button (1x/2x), pause button with pause menu (继续 / 重新开始). Pause on visibilitychange. Resume only resumes.
+- Gold counter bounces when gold is gained; lives icon shakes when a life is lost.
+- First-time hints (simple speech bubbles from the keeper): "点石台建塔", "卫兵会拦住敌人", "点我可以移动", shown once each at the right moment.
+
+=== AUDIO (Web Audio API, synthesized, starts on first tap) ===
+Bow/harpoon twang, cannon thump + firework crackle, sword clang, crab claw snap, coin clink, build hammer knocks, upgrade fanfare, wave horn, boss roar (low noise sweep), victory/defeat jingles, plus a gentle looping sea-shanty-like background melody (simple melody + bass, can be muted). Sound and music toggles in the pause menu.
+
+=== UI ===
+- Top-left: hearts and gold with cartoon icons; top-center: wave "第 1/6 波"; top-right: speed and pause buttons.
+- Bottom-left: hero portrait (circle with the keeper's face, HP ring, skill button with cooldown sweep). Bottom-right: seagull skill button with cooldown sweep.
+- Buttons are chunky cartoon buttons with outline and drop shadow, press animation. Minimum touch size 44px. No emoji (draw icons on canvas or inline SVG).
+- Radial menus pop with a bounce.
+
+=== TECHNICAL / CORRECTNESS ===
+- requestAnimationFrame, fixed-step sim at 60Hz with accumulator, dt capped; 2x speed runs two sim steps.
+- Canvas uses devicePixelRatio (cap 2); handles resize/orientation; all logic in the 720x1280 logical space; convert pointer coordinates correctly through the scale and letterbox offset.
+- Pointer events; touch-action:none; prevent page scroll/zoom; no text selection.
+- Any enemy reaching 0 HP from any source dies exactly once and pays gold once. Blocking pairs are released correctly when either side dies or the guard is moved. Guards never get stuck; enemies never stay blocked by a dead guard.
+- One listener per button; restart resets everything including UI.
+- Object pools for particles/projectiles/numbers; cap particles at 300.
+- No localStorage needed except for sound settings (wrap in try/catch).
