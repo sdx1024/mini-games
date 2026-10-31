@@ -221,7 +221,7 @@ export class Game {
     const dmg = e.dmg * (1 - (b.armor || 0));
     b.hp -= dmg; b.hitFlash = 0.16; b.calm = 0;
     this.addNumber(b.x + rnd(-6, 6), b.y - 34, dmg, '#ff9a9a');
-    if (e.type === 'crab' && Math.random() < 0.5) this.sound('snap');
+    if (e.type === 'crab' && Math.random() < 0.5) this.sound('bite');
     if (b.hp <= 0) this.killBlocker(b);
   }
   killBlocker(b: Unit) {

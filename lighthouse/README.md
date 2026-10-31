@@ -35,7 +35,16 @@ npm run dev
 | `src/art/` | 程序画的占位美术，以及素材清单加载 |
 | `src/audio/sfx.ts` | 合成音效和背景音乐 |
 | `public/assets/` | 放真实素材的位置，替换方法见 `public/assets/README.md` |
+| `public/audio/` | 音效和背景音乐（ogg + m4a 两种格式，浏览器自动选） |
+| `public/ui/ravenmore/` | Ravenmore 界面素材（面板、羊皮纸、横幅、血条） |
+| `CREDITS.md` | 第三方素材的作者和协议，游戏标题页「鸣谢」里也能看到 |
 | `tools/` | 平衡测试、关卡几何检查脚本 |
+
+## 第三方素材
+
+音效、音乐和部分界面素材来自 OpenGameArt.org，全部可以免费商用，其中 CC-BY 协议的需要署名，名单见 [CREDITS.md](CREDITS.md)。以后加新素材时，记得同时更新 `CREDITS.md` 和 `src/data/credits.ts`。
+
+`npm run build:single` 打出来的单文件版不带这些外部文件，会自动退回程序合成的音效和程序画的界面，玩法不受影响。
 
 ## 换成真实美术素材
 

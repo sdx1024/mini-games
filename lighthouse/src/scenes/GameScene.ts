@@ -6,7 +6,7 @@ import { TDEF, ETYPES, EINFO, upgradeCost, type TowerType } from '../data/units'
 import { RES, EANIM, animFrame, swingFrame, ROCKET_COLS } from '../art/textures';
 import { setupCamera, ensureTerrain, progress, saveSettings } from './common';
 import { saveProgress } from '../util/save';
-import { img, text, uiTex, panelTex, roundTex, parchTex, faceTex, iconTex, heartTex, coinTex, titleTex, ribbonTex, warFlagTex, btnTex } from '../ui/kit';
+import { img, text, uiTex, panelTex, roundTex, parchTex, faceTex, iconTex, heartTex, coinTex, titleTex, ribbonTex, warFlagTex, btnTex, rv, nine } from '../ui/kit';
 import { starTex } from './MapScene';
 import { dimTex } from './TitleScene';
 import { AU } from '../audio/sfx';
@@ -60,6 +60,7 @@ export class GameScene extends Phaser.Scene {
     const L = LEVELS[this.levelIdx];
     const g = this.g = new Game(L);
     g.sound = (n) => { if (AU[n]) AU[n](); };
+    AU.setTrack(L.id === 3 ? 'boss' : 'battle');
     const genKey = ensureTerrain(this, this.levelIdx);
     if (art('terrain_' + L.id)) this.add.image(0, 0, artKey('terrain_' + L.id)).setOrigin(0, 0).setDisplaySize(W, H).setDepth(-1000);
     else this.add.image(0, 0, genKey).setOrigin(0, 0).setScale(1 / RES).setDepth(-1000);
@@ -554,13 +555,21 @@ export class GameScene extends Phaser.Scene {
     H2.hint = this.add.container(0, 0).setScrollFactor(0).setDepth(HUD + 20);
     H2.banner = this.add.container(W / 2, 300).setScrollFactor(0).setDepth(HUD + 30);
     H2.banner.add(img(this, -290, -4, ribbonTex(this)));
-    H2.bannerText = text(this, 0, 43, '', 36);
+    H2.bannerText = rv(this, 'header') ? text(this, 0, 47, '', 34, '#4a2e14', 'center', false) : text(this, 0, 43, '', 36);
     H2.banner.add(H2.bannerText);
     H2.boss = this.add.container(0, 0).setScrollFactor(0).setDepth(HUD + 10);
     H2.boss.add(img(this, 150, 80, panelTex(this, 420, 46, '#4a3424')));
     H2.boss.add(text(this, 170, 104, ETYPES.boss.name, 19, '#ffd8c8', 'left'));
     H2.bossBar = this.add.graphics(); H2.boss.add(H2.bossBar);
-    H2.bossTx = text(this, 418, 104, '', 15); H2.boss.add(H2.bossTx);
+    const bf = rv(this, 'bar_frame'), bfill = rv(this, 'bar_fill_red'), bsk = rv(this, 'skull');
+    if (bf && bfill) {
+      const k = 250 / bf.width;
+      H2.boss.add(img(this, 300, 84, uiTex(this, 'rvbossframe', 250, Math.round(bf.height * k), c => c.drawImage(bf, 0, 0, 250, bf.height * k))));
+      H2.bossFillW = Math.round(372 * k);
+      H2.bossFill = img(this, 300 + 13 * k, 84 + 13 * k, uiTex(this, 'rvbossfill', H2.bossFillW, Math.round(29 * k), c => nine(c, bfill, [7, 0, 7, 0], 0, 0, H2.bossFillW, Math.round(29 * k), k)));
+      H2.boss.add(H2.bossFill);
+    }
+    H2.bossTx = text(this, 425, 104, '', 15); H2.boss.add(H2.bossTx);
     H2.card = this.add.container(0, 0).setScrollFactor(0).setDepth(HUD + 15);
     H2.mode = this.add.container(0, 0).setScrollFactor(0).setDepth(HUD + 15);
     H2.mode.add(img(this, W / 2 - 215, 990, panelTex(this, 430, 46, '#2f4a55')));
@@ -599,7 +608,7 @@ export class GameScene extends Phaser.Scene {
     const nw = g.nextWaveDef();
     for (const f of H2.flags) {
       const show = g.state === 'playing' && g.phase === 'prep';
-      f.c.setVisible(show);
+      f.c.setVisible(show && !(this.menu && this.menu.sel));
       if (!show) continue;
       const pulse = 0.5 + 0.5 * Math.sin(vt * 3.4);
       f.glow.clear().fillStyle(0xffe58a, 0.18 + 0.18 * pulse).fillCircle(f.x, f.y - 30, 60);
@@ -685,11 +694,18 @@ export class GameScene extends Phaser.Scene {
     if (boss) {
       const bx = 282, bw = 268, f = clamp(boss.hp / boss.maxHp, 0, 1), B = H2.bossBar;
       B.clear();
+      if (H2.bossFill) {
+        const fr = H2.bossFill.frame;
+        H2.bossFill.setCrop(0, 0, (8 + H2.bossFillW * f) * RES, fr.height);
+        if (boss.shell > 0) H2.bossFill.setTint(0xb0b8bc); else H2.bossFill.clearTint();
+        H2.bossTx.setText(boss.shell > 0 ? '缩壳中 · 无敌' : '');
+      } else {
       B.fillStyle(0x5a1a1a, 1).fillRoundedRect(bx, 94, bw, 18, 9);
       if (f > 0) B.fillStyle(boss.shell > 0 ? 0x9aa4a8 : 0xe2533f, 1).fillRoundedRect(bx, 94, Math.max(18, bw * f), 18, 9);
       B.lineStyle(2.4, 0x2a1c14, 1).strokeRoundedRect(bx, 94, bw, 18, 9);
       B.lineStyle(2, 0x2a1c14, 0.7).lineBetween(bx + bw / 2, 94, bx + bw / 2, 112);
       H2.bossTx.setText(boss.shell > 0 ? '缩壳中 · 无敌' : '');
+      }
     }
     this.updateEnemyCard(boss ? 136 : 80);
     // 模式提示
@@ -930,7 +946,7 @@ export class GameScene extends Phaser.Scene {
     this.overlayButton(c, W / 2 - 150, 530, 300, 84, '重新开始', '#d2553f', 36, () => this.scene.restart({ level: this.levelIdx }));
     this.overlayButton(c, W / 2 - 150, 630, 300, 84, '返回地图', '#3f6a80', 36, () => this.scene.start('Map'));
     const s1 = this.overlayButton(c, W / 2 - 150, 750, 145, 62, AU.sfxOn ? '音效 开' : '音效 关', '#3f6a80', 22, () => { AU.sfxOn = !AU.sfxOn; saveSettings(); s1.setText(AU.sfxOn ? '音效 开' : '音效 关'); });
-    const s2 = this.overlayButton(c, W / 2 + 5, 750, 145, 62, AU.musicOn ? '音乐 开' : '音乐 关', '#3f6a80', 22, () => { AU.musicOn = !AU.musicOn; saveSettings(); s2.setText(AU.musicOn ? '音乐 开' : '音乐 关'); if (AU.musicOn && AU.ctx) AU.nextT = AU.ctx.currentTime + 0.1; });
+    const s2 = this.overlayButton(c, W / 2 + 5, 750, 145, 62, AU.musicOn ? '音乐 开' : '音乐 关', '#3f6a80', 22, () => { AU.musicOn = !AU.musicOn; saveSettings(); s2.setText(AU.musicOn ? '音乐 开' : '音乐 关'); if (AU.musicOn && AU.ctx) AU.nextT = AU.ctx.currentTime + 0.1; AU.applyMusic(); });
   }
   hidePause() {
     if (!this.overlay) return;

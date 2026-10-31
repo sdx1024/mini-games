@@ -100,6 +100,7 @@ export class MapScene extends Phaser.Scene {
   constructor() { super('Map'); }
   create() {
     setupCamera(this);
+    AU.setTrack('menu');
     img(this, 0, 0, mapTex(this));
     img(this, 14, 12, panelTex(this, 420, 60, '#4a3424'));
     text(this, 34, 42, '灯塔海岸 · 战役', 26, '#fff8e8', 'left');

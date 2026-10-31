@@ -35,9 +35,44 @@ export function text(scene: Phaser.Scene, x: number, y: number, s: string, size:
   return t;
 }
 
-export const panelTex = (s, w, h, col = '#4a3424') => uiTex(s, `panel_${w}x${h}_${col}`, w, h, c => panel(c, 0, 0, w, h, col));
+/* Ravenmore 界面素材（CC-BY 3.0，作者 Ravenmore，dycha.net）。加载失败时退回程序画法 */
+export const RV_FILES = ['panel_light', 'panel_dark', 'header', 'bar_frame', 'bar_fill_red', 'skull', 'side_button'];
+export function rv(scene: Phaser.Scene, name: string) {
+  const k = 'rv_' + name;
+  return scene.textures.exists(k) ? (scene.textures.get(k).getSourceImage() as HTMLImageElement) : null;
+}
+export function loadUi(scene: Phaser.Scene) {
+  return new Promise<void>(res => {
+    RV_FILES.forEach(n => scene.load.image('rv_' + n, 'ui/ravenmore/' + n + '.png'));
+    scene.load.once('complete', () => res());
+    scene.load.start();
+  });
+}
+/* 九宫格：四个角按比例 k 缩放、不变形，四条边和中间拉伸 */
+export function nine(c, im, ins, x, y, w, h, k) {
+  let [l, t, r, b] = ins;
+  k = Math.min(k, w / (l + r), h / (t + b));
+  const W = im.width, H = im.height;
+  const sx = [0, l, W - r, W], sy = [0, t, H - b, H];
+  const dx = [x, x + l * k, x + w - r * k, x + w], dy = [y, y + t * k, y + h - b * k, y + h];
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
+    const sw = sx[i + 1] - sx[i], sh = sy[j + 1] - sy[j], dw = dx[i + 1] - dx[i], dh = dy[j + 1] - dy[j];
+    if (sw > 0 && sh > 0 && dw > 0 && dh > 0) c.drawImage(im, sx[i], sy[j], sw, sh, dx[i], dy[j], dw + 0.5, dh + 0.5);
+  }
+}
+function shadowBox(c, w, h, R) { c.fillStyle = 'rgba(10,6,2,0.38)'; rr(c, 2, 5, w, h, R); c.fill(); }
+
+export const panelTex = (s, w, h, col = '#4a3424') => {
+  const im = h >= 40 ? rv(s, 'panel_dark') : null;
+  if (im) return uiTex(s, `rvpanel_${w}x${h}`, w, h, c => { shadowBox(c, w, h, 8); nine(c, im, [20, 20, 20, 20], 0, 0, w, h, 0.5); });
+  return uiTex(s, `panel_${w}x${h}_${col}`, w, h, c => panel(c, 0, 0, w, h, col));
+};
 export const roundTex = (s, r, col) => uiTex(s, `round_${r}_${col}`, r * 2 + 10, r * 2 + 12, c => roundBtn(c, r + 5, r + 5, r, col, false));
-export const parchTex = (s, w, h, R = 14) => uiTex(s, `parch_${w}x${h}`, w, h, c => parchment(c, 0, 0, w, h, R));
+export const parchTex = (s, w, h, R = 14) => {
+  const im = rv(s, 'panel_light');
+  if (im) return uiTex(s, `rvparch_${w}x${h}`, w, h, c => { shadowBox(c, w, h, 10); nine(c, im, [32, 32, 32, 32], 0, 0, w, h, 0.55); });
+  return uiTex(s, `parch_${w}x${h}`, w, h, c => parchment(c, 0, 0, w, h, R));
+};
 export const faceTex = (s, r) => uiTex(s, `face_${r}`, r * 2, r * 2, c => drawKeeperFace(c, r, r, r));
 export const iconTex = (s, kind) => uiTex(s, `icon_${kind}`, 40, 40, c => menuIconDraw(c, kind, 20, 20, 20));
 export const heartTex = (s) => uiTex(s, 'heart', 36, 36, c => drawHeart(c, 18, 18, 17, '#e04a5a'));
@@ -62,6 +97,8 @@ export function btnTex(s, w, h, col) {
   });
 }
 export function ribbonTex(s) {
+  const im = rv(s, 'header');
+  if (im) return uiTex(s, 'rvribbon', 580, 100, c => { nine(c, im, [64, 30, 64, 34], 0, 0, 580, 100, 0.9); });
   return uiTex(s, 'ribbon', 580, 100, c => {
     c.translate(290, 4);
     const tail = (sg) => {

@@ -1,6 +1,6 @@
 // @ts-nocheck
 /* 合成音效和背景音乐（Web Audio），以后可以替换成真实录音文件 */
-export const AU={
+export const AU: any = {
   ctx:null,master:null,musicGain:null,ready:false,noiseBuf:null,
   sfxOn:true,musicOn:true,step:0,nextT:0,
   init(){
@@ -25,6 +25,8 @@ export const AU={
       this.noiseBuf=buf;
       this.ready=true;
       this.nextT=this.ctx.currentTime+0.2;
+      this.decodePending();
+      this.applyMusic();
     }catch(e){}
   },
   tone(f1,f2,dur,type,vol,delay){
@@ -65,6 +67,7 @@ export const AU={
   crackle(){ for(let i=0;i<4;i++) this.noise(0.06,0.05,1800+i*500,600,'bandpass',i*0.045); },
   clang(){ this.tone(1350,880,0.12,'square',0.055); this.noise(0.06,0.05,3000,1200,'bandpass'); },
   snap(){ this.tone(720,220,0.07,'square',0.09); },
+  bite(){ this.tone(640,200,0.08,'square',0.08); },
   coin(){ this.tone(1250,1750,0.08,'triangle',0.09); this.tone(1750,2100,0.07,'triangle',0.06,0.05); },
   hammer(){ this.noise(0.09,0.20,700,220,'lowpass'); this.tone(240,150,0.09,'triangle',0.10); },
   upgrade(){ [523,659,784,1046].forEach((f,i)=>this.tone(f,f,0.16,'triangle',0.09,i*0.07)); },
@@ -76,6 +79,7 @@ export const AU={
   lose(){ [440,392,330,262].forEach((f,i)=>this.tone(f,f*0.9,0.42,'sawtooth',0.09,i*0.17)); },
   boomBig(){ this.noise(0.5,0.32,600,60,'lowpass'); this.tone(160,40,0.5,'sine',0.22); },
   scheduleMusic(){
+    if(this.trackOk) return;
     if(!this.ready||!this.musicOn||!this.ctx||this.ctx.state!=='running') return;
     const stepDur=0.27;
     if(this.nextT<this.ctx.currentTime) this.nextT=this.ctx.currentTime+0.05;
@@ -142,3 +146,105 @@ export const AU={
   },
   intensity:0
 };
+
+/* ---------- 真实录音（来自 OpenGameArt，作者和协议见 CREDITS.md） ----------
+   有录音的音效播放录音，加载失败或没有录音的继续用上面的合成音。 */
+const SAMPLE_MAP = {
+  snap: ['click'], bite: ['bite'], coin: ['coin'], hammer: ['hammer1', 'hammer2'], clang: ['clang1', 'clang2', 'clang3'],
+  bow: ['swing'], roar: ['roar'], beam: ['beam'], crackle: ['crackle'], boomBig: ['boom'], upgrade: ['upgrade'], win: ['win'], lose: ['lose']
+};
+const SAMPLE_VOL = { snap: 0.45, bite: 0.5, coin: 0.3, hammer: 0.6, clang: 0.3, bow: 0.35, roar: 0.8, beam: 0.55, crackle: 0.4, boomBig: 0.75, upgrade: 0.45, win: 0.7, lose: 0.6 };
+const SAMPLE_GAP = { coin: 0.06, clang: 0.07, bow: 0.05, crackle: 0.08, snap: 0.03, bite: 0.08 };
+const MUSIC_VOL = 0.42;
+
+function audioExt() {
+  try {
+    const a = document.createElement('audio');
+    if (a.canPlayType('audio/ogg; codecs="vorbis"')) return 'ogg';
+  } catch (e) { /* 取不到时用 m4a */ }
+  return 'm4a';
+}
+
+Object.assign(AU, {
+  raw: {}, buffers: {}, lastPlay: {}, fetched: false,
+  tracks: {}, track: null, wantTrack: null, trackOk: false,
+  fetchSamples() {
+    if (this.fetched || typeof fetch === 'undefined') return;
+    this.fetched = true;
+    const ext = audioExt();
+    const names = new Set();
+    Object.values(SAMPLE_MAP).forEach(l => l.forEach(n => names.add(n)));
+    names.forEach(n => {
+      fetch('audio/sfx/' + n + '.' + ext).then(r => (r.ok ? r.arrayBuffer() : null)).then(ab => {
+        if (!ab) return;
+        this.raw[n] = ab;
+        this.decodePending();
+      }).catch(() => {});
+    });
+  },
+  decodePending() {
+    if (!this.ctx) return;
+    for (const n in this.raw) {
+      const ab = this.raw[n];
+      if (!ab) continue;
+      this.raw[n] = null;
+      try { this.ctx.decodeAudioData(ab, b => { this.buffers[n] = b; }, () => {}); } catch (e) { /* 解码失败就用合成音 */ }
+    }
+  },
+  playSample(name) {
+    const list = SAMPLE_MAP[name].filter(k => this.buffers[k]);
+    if (!list.length) return false;
+    const now = this.ctx.currentTime;
+    if (SAMPLE_GAP[name] && now - (this.lastPlay[name] || -1) < SAMPLE_GAP[name]) return true;
+    this.lastPlay[name] = now;
+    try {
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.buffers[list[(Math.random() * list.length) | 0]];
+      src.playbackRate.value = 0.94 + Math.random() * 0.12;
+      const g = this.ctx.createGain();
+      g.gain.value = SAMPLE_VOL[name] || 0.5;
+      src.connect(g); g.connect(this.master);
+      src.start();
+    } catch (e) { return false; }
+    return true;
+  },
+  /* 背景音乐：长音频用 audio 元素边下边播，省内存 */
+  setTrack(name) {
+    this.wantTrack = name;
+    this.applyMusic();
+  },
+  applyMusic() {
+    if (typeof document === 'undefined') return;
+    for (const k in this.tracks) if (k !== this.wantTrack || !this.musicOn) this.tracks[k].pause();
+    if (!this.wantTrack || !this.musicOn || !this.ready) return;
+    let el = this.tracks[this.wantTrack];
+    if (!el) {
+      el = new Audio('audio/music/' + this.wantTrack + '.' + audioExt());
+      el.loop = true;
+      el.preload = 'auto';
+      el.volume = MUSIC_VOL;
+      el.addEventListener('playing', () => { this.trackOk = true; });
+      el.addEventListener('error', () => { this.trackOk = false; });
+      this.tracks[this.wantTrack] = el;
+    }
+    if (document.hidden) return;
+    const p = el.play();
+    if (p && p.catch) p.catch(() => {});
+  }
+});
+
+for (const name in SAMPLE_MAP) {
+  const synth = AU[name] ? AU[name].bind(AU) : () => {};
+  AU[name] = function () {
+    if (!this.ready || !this.sfxOn) return;
+    if (!this.playSample(name)) synth();
+  };
+}
+
+if (typeof document !== 'undefined') {
+  AU.fetchSamples();
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { for (const k in AU.tracks) AU.tracks[k].pause(); }
+    else AU.applyMusic();
+  });
+}
