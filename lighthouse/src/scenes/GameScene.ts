@@ -36,7 +36,7 @@ export class GameScene extends Phaser.Scene {
   // 精灵映射
   eSpr = new Map<Enemy, any>(); gSpr = new Map<Guard, any>(); tSpr = new Map<Plot, any>();
   pSpr = new Map<any, Phaser.GameObjects.Image>();
-  partPool: Phaser.GameObjects.Image[] = []; numPool: Phaser.GameObjects.Text[] = []; coinPool: Phaser.GameObjects.Image[] = []; birdPool: Phaser.GameObjects.Image[] = [];
+  partPool: Phaser.GameObjects.Image[] = []; boomPool: Phaser.GameObjects.Image[] = []; numPool: Phaser.GameObjects.Text[] = []; coinPool: Phaser.GameObjects.Image[] = []; birdPool: Phaser.GameObjects.Image[] = [];
   under!: Phaser.GameObjects.Graphics; over!: Phaser.GameObjects.Graphics; hudG!: Phaser.GameObjects.Graphics; foam!: Phaser.GameObjects.Graphics;
   heroSpr: any; heroShadow: any; heroBeam: any; heroCd: any;
   beams: any[] = []; plotFlags: any[] = [];
@@ -51,7 +51,7 @@ export class GameScene extends Phaser.Scene {
     this.menu = null; this.rallyMode = null; this.gullMode = false; this.heroSelected = false;
     this.drag = null; this.skillHold = null; this.gullAim = null; this.hover = null;
     this.eSpr = new Map(); this.gSpr = new Map(); this.tSpr = new Map(); this.pSpr = new Map();
-    this.partPool = []; this.numPool = []; this.coinPool = []; this.birdPool = [];
+    this.partPool = []; this.boomPool = []; this.numPool = []; this.coinPool = []; this.birdPool = [];
     this.beams = []; this.plotFlags = []; this.hud = {}; this.overlay = null;
   }
 
@@ -188,6 +188,10 @@ export class GameScene extends Phaser.Scene {
           s.top = top;
           s.ball = add(img(this, p.x, p.y + top - 14, 'towers', 'ballista' + lvl), 0.1);
           s.b1 = add(img(this, p.x + 26, p.y + top - 6, 'towers', `banner_teal_${30 + lvl * 4}_1_0`), 0.2);
+        } else if (this.textures.exists('cp_fire' + lvl)) {
+          const o = this.add.image(p.x, p.y + 6, 'cp_fire' + lvl).setOrigin(0.5, 0.9).setScale(0.5 + lvl * 0.03);
+          add(o, 0);
+          s.fire = true;
         } else {
           const k = 1.2;
           add(img(this, p.x, p.y, 'towers', 'fwback' + lvl).setScale(k / RES), 0);
@@ -204,6 +208,11 @@ export class GameScene extends Phaser.Scene {
         const rec = t.recoil > 0 ? t.recoil * 30 : 0;
         s.ball.setRotation(t.aimAng);
         s.ball.setPosition(p.x - Math.cos(t.aimAng) * rec, p.y + s.top - 14 - Math.sin(t.aimAng) * rec);
+      }
+      if (s.fire && g.state === 'playing' && !this.paused) {
+        if (Math.random() < 0.12) g.addParticle(p.x + Phaser.Math.FloatBetween(-7, 7), p.y - 42, Phaser.Math.FloatBetween(-8, 8), Phaser.Math.FloatBetween(-55, -25), Phaser.Math.FloatBetween(0.4, 0.8), Phaser.Math.FloatBetween(1.2, 2.2), '#ffb347', 'dot', -10);
+        if (t.recoil > 0.2 && !s.smoked) { s.smoked = true; g.sparks(p.x, p.y - 46, 6, '#ffcf6e'); }
+        if (t.recoil <= 0) s.smoked = false;
       }
       if (s.morts) {
         const rec = t.recoil > 0 ? t.recoil * 22 * 1.2 : 0;
@@ -319,6 +328,7 @@ export class GameScene extends Phaser.Scene {
       if (!s) {
         const pa = art(p.kind === 'harpoon' ? 'projectile_bolt' : 'projectile_rocket');
         if (pa) s = this.add.image(0, 0, artKey(p.kind === 'harpoon' ? 'projectile_bolt' : 'projectile_rocket')).setScale(pa.scale || 1);
+        else if (p.kind === 'shell' && this.textures.exists('cp_fireball')) s = this.add.image(0, 0, 'cp_fireball').setOrigin(0.78, 0.5).setScale(0.4);
         else s = p.kind === 'harpoon' ? img(this, 0, 0, 'misc', 'bolt') : img(this, 0, 0, 'misc', 'rocket' + (Math.abs(Math.round(p.x0 + p.y1)) % ROCKET_COLS.length));
         s.setDepth(2500);
         this.pSpr.set(p, s);
@@ -338,6 +348,19 @@ export class GameScene extends Phaser.Scene {
   }
   syncFx() {
     const g = this.g;
+    const cpBoom = this.textures.exists('cp_boom0');
+    if (cpBoom) {
+      /* 爆炸逐帧动画：前 0.3 秒火焰（4 帧），后 0.45 秒黑烟消散（4 帧） */
+      this.pool(this.boomPool, g.booms.length, () => this.add.image(0, 0, 'cp_boom0').setDepth(2550));
+      g.booms.forEach((b, i) => {
+        const s = this.boomPool[i];
+        const f = b.t < 0.3 ? Math.min(3, Math.floor(b.t / 0.075)) : Math.min(7, 4 + Math.floor((b.t - 0.3) / 0.11));
+        const key = 'cp_boom' + f;
+        if (s.texture.key !== key) s.setTexture(key);
+        const k = b.rad * 1.9 / 110;
+        s.setVisible(true).setPosition(b.x, b.y - 6).setScale(k * (f < 4 ? 0.8 + f * 0.08 : 1.05)).setAlpha(f < 4 ? 1 : f < 6 ? 0.8 : 0.45);
+      });
+    }
     this.pool(this.partPool, g.particles.length, () => img(this, 0, 0, 'misc', 'dot').setDepth(2600));
     g.particles.forEach((p, i) => {
       const s = this.partPool[i];
@@ -352,6 +375,7 @@ export class GameScene extends Phaser.Scene {
         if (s.frame.name !== 'feather') s.setFrame('feather');
         s.setRotation(p.rot).setScale(p.size / 3.5 / RES);
       } else if (p.kind === 'ring') {
+        if (cpBoom) { s.setVisible(false); return; }
         if (s.frame.name !== 'ring') s.setFrame('ring');
         s.setRotation(0).setScale(p.size / 32 * (1 + (1 - k) * 0.4) / RES).setAlpha(k * 0.8);
       } else if (p.kind === 'smoke') {
@@ -976,7 +1000,7 @@ export class GameScene extends Phaser.Scene {
     } else {
       c.add(text(this, W / 2, 470, '深海的东西涌进了灯塔。', 28, '#fdf4dc'));
       c.add(text(this, W / 2, 516, `你守到了第 ${g.wave} / ${L.waves.length} 波。`, 26, '#cfe8ef'));
-      c.add(text(this, W / 2, 600, '试试多造烟火炮台对付铁壳，用守望人堵漏', 21, '#cfe8ef'));
+      c.add(text(this, W / 2, 600, '试试多造火焰炮台对付铁壳，用守望人堵漏', 21, '#cfe8ef'));
     }
     const mm = Math.floor(g.simT / 60), ss = Math.floor(g.simT % 60);
     c.add(text(this, W / 2, win ? 712 : 650, `击败 ${g.totalKills} 个敌人 · 守望人 ${g.hero.level} 级 · 用时 ${mm}:${ss < 10 ? '0' : ''}${ss}`, 20, '#9fc6cf'));

@@ -51,7 +51,7 @@ export class TitleScene extends Phaser.Scene {
     c.add(img(this, 0, 0, dimTex(this, 'dim_credits', 'rgba(6,16,22,0.7)', 'rgba(4,10,14,0.92)')));
     const blocker = this.add.zone(0, 0, 720, 1280).setOrigin(0, 0).setInteractive();
     c.add(blocker);
-    const x = 50, y = 150, w = 620, h = 900;
+    const x = 50, y = 110, w = 620, h = 1010;
     c.add(img(this, x, y, parchTex(this, w, h)));
     c.add(text(this, 360, y + 52, '素材鸣谢', 34, '#5a3a1a', 'center', false));
     c.add(text(this, 360, y + 92, '以下素材来自 OpenGameArt.org，感谢各位作者', 17, '#7a6040', 'center', false));
@@ -67,7 +67,7 @@ export class TitleScene extends Phaser.Scene {
       }
       yy += 10;
     }
-    c.add(text(this, 360, y + h - 120, '地图、塔、角色等其余美术为本作原创', 17, '#7a6040', 'center', false));
+    c.add(text(this, 360, y + h - 120, '地图、其余塔和角色等美术为本作原创', 17, '#7a6040', 'center', false));
     c.add(text(this, 360, y + h - 92, '完整信息见项目中的 CREDITS.md', 17, '#7a6040', 'center', false));
     const b = makeButton(this, 270, y + h - 70, 180, 56, '关闭', '#3f6a80', 24, () => { b.zone.destroy(); c.destroy(true); });
     b.cont.setDepth(101); b.zone.setDepth(102);

@@ -42,20 +42,26 @@ export function rv(scene: Phaser.Scene, name: string) {
   const k = 'rv_' + name;
   return scene.textures.exists(k) ? (scene.textures.get(k).getSourceImage() as HTMLImageElement) : null;
 }
+/* CraftPix「Stone Tower Defense」素材（OGA-BY 3.0）：火焰炮台、火球、爆炸。加载失败时退回程序画法 */
+export const CP_FILES = ['fire1', 'fire2', 'fire3', 'fireball', 'boom0', 'boom1', 'boom2', 'boom3', 'boom4', 'boom5', 'boom6', 'boom7'];
+export const hasTex = (scene: Phaser.Scene, key: string) => scene.textures.exists(key);
+
+const UI_SETS: [string, string, string[]][] = [['rv_', 'ui/ravenmore/', RV_FILES], ['cp_', 'art/craftpix/', CP_FILES]];
 export function loadUi(scene: Phaser.Scene) {
+  const all = UI_SETS.flatMap(([pre, dir, names]) => names.map(n => [pre + n, dir + n + '.png']));
   if (hasInline) {
     /* Phaser 的加载器不接受 data: 地址，内嵌图片自己解码后再登记 */
-    return Promise.all(RV_FILES.map(n => new Promise<void>(res => {
-      const url = assetUrl('ui/ravenmore/' + n + '.png');
+    return Promise.all(all.map(([key, path]) => new Promise<void>(res => {
+      const url = assetUrl(path);
       if (!url.startsWith('data:')) { res(); return; }
       const im = new Image();
-      im.onload = () => { if (!scene.textures.exists('rv_' + n)) scene.textures.addImage('rv_' + n, im); res(); };
+      im.onload = () => { if (!scene.textures.exists(key)) scene.textures.addImage(key, im); res(); };
       im.onerror = () => res();
       im.src = url;
     }))).then(() => {});
   }
   return new Promise<void>(res => {
-    RV_FILES.forEach(n => scene.load.image('rv_' + n, 'ui/ravenmore/' + n + '.png'));
+    all.forEach(([key, path]) => scene.load.image(key, path));
     scene.load.once('complete', () => res());
     scene.load.start();
   });
@@ -86,7 +92,16 @@ export const parchTex = (s, w, h, R = 14) => {
   return uiTex(s, `parch_${w}x${h}`, w, h, c => parchment(c, 0, 0, w, h, R));
 };
 export const faceTex = (s, r) => uiTex(s, `face_${r}`, r * 2, r * 2, c => drawKeeperFace(c, r, r, r));
-export const iconTex = (s, kind) => uiTex(s, `icon_${kind}`, 40, 40, c => menuIconDraw(c, kind, 20, 20, 20));
+export const iconTex = (s, kind) => {
+  if (kind === 'firework' && s.textures.exists('cp_fire1')) {
+    const im = s.textures.get('cp_fire1').getSourceImage() as HTMLImageElement;
+    return uiTex(s, 'icon_firework_cp', 40, 40, c => {
+      const k = 44 / Math.max(im.width, im.height);
+      c.drawImage(im, 20 - im.width * k / 2, 24 - im.height * k / 2, im.width * k, im.height * k);
+    });
+  }
+  return uiTex(s, `icon_${kind}`, 40, 40, c => menuIconDraw(c, kind, 20, 20, 20));
+};
 export const heartTex = (s) => uiTex(s, 'heart', 36, 36, c => drawHeart(c, 18, 18, 17, '#e04a5a'));
 export const coinTex = (s, r = 16) => uiTex(s, 'coinui_' + r, r * 2 + 4, r * 2 + 4, c => drawCoinIcon(c, r + 2, r + 2, r));
 export const titleTex = (s, str, size, c1?, c2?) => {

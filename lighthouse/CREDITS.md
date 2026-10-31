@@ -19,6 +19,12 @@
 | 烟火爆炸、Boss 倒下 | [2 High Quality Explosions](https://opengameart.org/content/2-high-quality-explosions) | Michel Baradari | CC-BY 3.0 |
 | 升级、胜利、失败 | [Level up, power up, Coin get (13 Sounds)](https://opengameart.org/content/level-up-power-up-coin-get-13-sounds) | wobbleboxx（WobbleBoxx Workshop） | CC0 |
 
+## 美术
+
+| 用在哪里 | 作品 | 作者 | 协议 |
+|---|---|---|---|
+| 火焰炮台（3 个等级）、火球弹道、爆炸和黑烟动画 | [Stone Tower Defense Game Art](https://opengameart.org/content/stone-tower-defense-game-art) | [CraftPix.net](https://craftpix.net) | OGA-BY 3.0 |
+
 ## 界面
 
 | 用在哪里 | 作品 | 作者 | 协议 |
@@ -28,6 +34,8 @@
 ## 说明
 
 - 音频文件经过音量统一和格式转换（ogg / m4a），界面素材从原始 PSD 导出、裁切并缩放，没有改动内容。
+- 火焰炮台原图的紫粉色石头改成了灰石色，以便和其他塔统一，其余没有改动。
+- OGA-BY 3.0 协议全文：https://static.opengameart.org/OGA-BY-3.0.txt
 - CC-BY 3.0 协议全文：https://creativecommons.org/licenses/by/3.0/
 - CC0 协议全文：https://creativecommons.org/publicdomain/zero/1.0/
-- 其余美术（地图、塔、角色、图标等）为本项目原创，用代码绘制。
+- 其余美术（地图、卫兵哨所、鱼叉弩塔、角色、图标等）为本项目原创，用代码绘制。

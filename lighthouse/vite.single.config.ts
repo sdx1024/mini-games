@@ -10,7 +10,8 @@ function inlineAssets(): Plugin {
   const pick: [string, string, string][] = [
     ['audio/sfx', '.m4a', 'audio/mp4'],
     ['audio/music', '.m4a', 'audio/mp4'],
-    ['ui/ravenmore', '.png', 'image/png']
+    ['ui/ravenmore', '.png', 'image/png'],
+    ['art/craftpix', '.png', 'image/png']
   ];
   return {
     name: 'inline-assets',

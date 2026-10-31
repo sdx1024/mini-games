@@ -62,6 +62,7 @@ export class Game {
   particles: Particle[] = [];
   numbers: Num[] = [];
   coins: Coin[] = [];
+  booms: { x: number; y: number; rad: number; t: number }[] = [];
   birds: Bird[] = [];
   spawnQueue: { t: number; type: EnemyType; path: number }[] = [];
   guards: Guard[] = [];
@@ -692,6 +693,7 @@ export class Game {
     }
     for (let i = 0; i < 8; i++) this.addParticle(x, y, rnd(-40, 40), rnd(-70, -10), rnd(0.4, 0.8), rnd(6, 12), 'rgba(255,220,150,0.8)', 'smoke', -20);
     this.addParticle(x, y, 0, 0, 0.35, rad, '#fff3c0', 'ring', 0);
+    if (this.booms.length < 12) this.booms.push({ x, y, rad, t: 0 });
     this.shake = Math.max(this.shake, 4);
     this.sound('crackle');
   }
@@ -732,6 +734,7 @@ export class Game {
 
   /* ---------- 主循环 ---------- */
   updateEffects(dt: number) {
+    for (let i = this.booms.length - 1; i >= 0; i--) { this.booms[i].t += dt; if (this.booms[i].t > 0.75) this.booms.splice(i, 1); }
     for (let i = this.particles.length - 1; i >= 0; i--) {
       const p = this.particles[i];
       p.life -= dt;

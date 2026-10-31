@@ -18,6 +18,10 @@ export const CREDITS: { group: string; items: [string, string, string][] }[] = [
     ]
   },
   {
+    group: '美术',
+    items: [['Stone Tower Defense Game Art', 'CraftPix.net', 'OGA-BY 3.0']]
+  },
+  {
     group: '界面',
     items: [['Fantasy UI Elements', 'Ravenmore · dycha.net', 'CC-BY 3.0']]
   }

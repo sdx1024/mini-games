@@ -22,7 +22,7 @@ export const TDEF: Record<TowerType, TowerDef> = {
     ]
   },
   firework: {
-    name: '烟火炮台', cost: 120, desc: '范围爆炸、无视护甲，打不到飞行',
+    name: '火焰炮台', cost: 120, desc: '抛出火球范围爆炸、无视护甲，打不到飞行',
     lv: [
       { dmg: 40, rate: 2.2, range: 200, rad: 64 },
       { dmg: 64, rate: 2.0, range: 215, rad: 78 },
@@ -48,7 +48,7 @@ export const EINFO: Record<EnemyType, string> = {
   crab: '硬壳能挡掉 30% 物理伤害',
   loach: '跑得飞快，但身子很脆',
   octo: '会朝塔喷墨让它变慢，优先干掉！',
-  flyer: '会飞！卫兵和烟火炮台都打不到',
-  turtle: '铁壳挡掉一半多物理伤害，用烟火炮台轰它',
+  flyer: '会飞！卫兵和火焰炮台都打不到',
+  turtle: '铁壳挡掉一半多物理伤害，用火焰炮台轰它',
   boss: '血很厚，半血时缩壳无敌，还会跺脚震退卫兵'
 };
