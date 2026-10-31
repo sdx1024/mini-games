@@ -47,6 +47,9 @@ export function txt(c,s,x,y,size,color,align,outline,outlineColor){
 export const OL='#2a1c14';
 
 export let FL=false;
+/* 背景物体用更细、更浅的描边，让塔和角色在前景更突出 */
+let OUTC='#2a1c14', OUTW=1;
+export function setOutline(col,w){ OUTC=col||'#2a1c14'; OUTW=w||1; }
 export function setFL(v){ FL=v; }
 
 export const K=col=>FL?'#ffffff':col;
@@ -65,7 +68,7 @@ export function shade(c,path,base,dark,light,cx,cy,lw){
     if(light) half(c,cx-2.5,cy-2,Math.PI+0.35,light);
     c.restore();
   }
-  if(lw!==0){ path(); c.strokeStyle=OL; c.lineWidth=lw||1.6; c.stroke(); }
+  if(lw!==0){ path(); c.strokeStyle=OUTC; c.lineWidth=(lw||1.6)*OUTW; c.stroke(); }
 }
 
 export function stroke2(c,w,inner,col){
