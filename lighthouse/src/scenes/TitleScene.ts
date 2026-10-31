@@ -43,7 +43,7 @@ export class TitleScene extends Phaser.Scene {
     });
     makeButton(this, 270, 812, 180, 56, '鸣谢', '#6b5a3a', 22, () => { AU.init(); AU.snap(); this.showCredits(); });
     text(this, 360, 920, '点石台建塔 · 拖动守望人去支援', 21, '#cfe8ef');
-    text(this, 360, 956, '三关战役，用星星记录你的战绩', 21, '#cfe8ef');
+    text(this, 360, 956, '八关战役，雾港、黄昏和深夜等你守护', 21, '#cfe8ef');
     this.input.once('pointerdown', () => AU.init());
   }
   showCredits() {

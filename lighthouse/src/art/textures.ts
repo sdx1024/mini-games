@@ -3,7 +3,7 @@ import Phaser from 'phaser';
 import {
   ell, rr, OL, drawCrab, drawLoach, drawOcto, drawFlyer, drawTurtle, drawBoss, drawGuardBody, drawHeroBody,
   guardPostBody, harpoonBody, fireworkBack, fireworkFront, drawMortarCarriages, drawBallista, drawMortarBarrel,
-  banner, drawHarpoonBolt, drawRocket, drawGull, drawCoinIcon
+  banner, drawHarpoonBolt, drawRocket, drawGull, drawCoinIcon, drawJelly, drawShark
 } from './draw';
 
 /* 渲染倍率：按屏幕实际像素选 1、1.5 或 2，小屏和电脑窗口不用渲染过大的画面 */
@@ -58,6 +58,8 @@ export const EANIM = {
   octo: { f: drawOcto, k: 3, n: 8, box: [64, 68, 30, 52] },
   flyer: { f: drawFlyer, k: 14, n: 6, box: [64, 52, 34, 26] },
   turtle: { f: drawTurtle, k: 5, n: 8, box: [74, 56, 34, 38] },
+  jelly: { f: drawJelly, k: 4, n: 8, box: [56, 64, 28, 44] },
+  shark: { f: drawShark, k: 7, n: 8, box: [84, 66, 40, 54] },
   boss: { f: drawBoss, k: 3, n: 8, box: [170, 120, 76, 92] }
 };
 export const GUARD_BOX = [84, 74, 42, 64];
@@ -85,7 +87,7 @@ export function buildTextures(scene: Phaser.Scene) {
     for (let f = 0; f < A.n; f++) for (let q = 0; q < 4; q++) {
       frames.push({
         name: `${type}_${f}_${q}`, w: b[0], h: b[1], ox: b[2], oy: b[3],
-        draw: c => A.f(c, { type, r: { crab: 17, loach: 14, octo: 20, flyer: 16, turtle: 22, boss: 40 }[type], x: 0, y: 0, airY: 0, ang: 0, face: 1, walk: walkOf(f, A.n, A.k), swing: swingOf(q), hitFlash: 0, invuln: 0, shell: 0 })
+        draw: c => A.f(c, { type, r: { crab: 17, loach: 14, octo: 20, flyer: 16, turtle: 22, jelly: 18, shark: 21, boss: 40 }[type], x: 0, y: 0, airY: 0, ang: 0, face: 1, walk: walkOf(f, A.n, A.k), swing: swingOf(q), hitFlash: 0, invuln: 0, shell: 0 })
       });
     }
     if (type === 'boss') {

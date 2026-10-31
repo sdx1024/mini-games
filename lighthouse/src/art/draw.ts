@@ -1487,3 +1487,94 @@ export function drawLighthouseStatic(c) {
   c.fillStyle = '#2a2f33'; poly(c, [[cx, lt - 54], [cx + 11, lt - 52], [cx + 8, lt - 50], [cx, lt - 50]]); c.fill();
   c.lineWidth = 0.9; c.beginPath(); c.moveTo(cx - 5, lt - 46); c.lineTo(cx + 5, lt - 46); c.stroke();
 }
+
+/* 水母（会给周围敌人回血）、锤头鲨（冲撞卫兵） */
+export function drawJelly(c, e) {
+  const s = e.r / 18;
+  FL = e.hitFlash > 0;
+  c.save(); c.translate(e.x, e.y - e.airY); c.scale(e.face < 0 ? -s : s, s);
+  const t = e.walk * 4;
+  const pulse = Math.sin(t) * 0.12;
+  const bob = -8 + Math.sin(t) * 2.5;
+  // 触须：半透明飘带
+  c.lineCap = 'round';
+  for (let i = 0; i < 5; i++) {
+    const bx = -10 + i * 5, sw = Math.sin(t * 1.2 + i * 0.9);
+    c.beginPath(); c.moveTo(bx, bob + 2);
+    c.quadraticCurveTo(bx + sw * 5, bob + 12, bx + sw * 3 - 2, bob + 22);
+    c.strokeStyle = FL ? '#fff' : 'rgba(200,120,220,0.75)'; c.lineWidth = 2.2; c.stroke();
+    c.strokeStyle = FL ? '#fff' : 'rgba(250,210,255,0.6)'; c.lineWidth = 0.8; c.stroke();
+  }
+  // 伞盖
+  const w = 15 * (1 + pulse), h = 14 * (1 - pulse * 0.6);
+  const bell = () => { c.beginPath(); c.moveTo(-w, bob + 2); c.quadraticCurveTo(-w * 1.05, bob - h * 1.1, 0, bob - h * 1.15); c.quadraticCurveTo(w * 1.05, bob - h * 1.1, w, bob + 2); c.quadraticCurveTo(w * 0.5, bob + 5, 0, bob + 3); c.quadraticCurveTo(-w * 0.5, bob + 5, -w, bob + 2); c.closePath(); };
+  bell(); c.fillStyle = FL ? '#fff' : 'rgba(190,110,215,0.85)'; c.fill();
+  if (!FL) {
+    c.save(); bell(); c.clip();
+    const g = c.createRadialGradient(-4, bob - h * 0.7, 1, 0, bob - h * 0.3, w * 1.2);
+    g.addColorStop(0, 'rgba(255,230,255,0.8)'); g.addColorStop(0.5, 'rgba(220,150,240,0.2)'); g.addColorStop(1, 'rgba(90,30,120,0.45)');
+    c.fillStyle = g; c.fillRect(-w - 2, bob - h * 1.3, w * 2 + 4, h * 1.5 + 6);
+    // 内部发光的器官，暗示治疗能力
+    c.fillStyle = 'rgba(170,255,190,0.85)'; ell(c, 0, bob - h * 0.45, 4.5, 3); c.fill();
+    c.fillStyle = 'rgba(255,255,255,0.8)'; ell(c, -1.2, bob - h * 0.55, 1.4, 0.9); c.fill();
+    c.fillStyle = 'rgba(120,40,140,0.4)'; for (const [x, y] of [[-8, -0.4], [8, -0.4], [-4, -0.85], [5, -0.9]]) { ell(c, x, bob + h * y, 1.6, 1.2); c.fill(); }
+    c.restore();
+  }
+  bell(); c.strokeStyle = 'rgba(60,20,70,0.9)'; c.lineWidth = 1.3; c.stroke();
+  // 裙边波纹
+  c.strokeStyle = FL ? '#fff' : 'rgba(250,200,255,0.9)'; c.lineWidth = 1.2;
+  c.beginPath(); for (let i = 0; i <= 8; i++) { const x = -w + i * w / 4; const y = bob + 3 + (i % 2 ? 2 : 0); if (!i) c.moveTo(x, y); else c.lineTo(x, y); } c.stroke();
+  eyeBall(c, -4, bob - h * 0.25, 2, 0.4, false); eyeBall(c, 4.5, bob - h * 0.25, 2, 0.4, false);
+  c.restore();
+  FL = false;
+}
+export function drawShark(c, e) {
+  const s = e.r / 21;
+  FL = e.hitFlash > 0;
+  c.save(); c.translate(e.x, e.y - e.airY); c.scale(e.face < 0 ? -s : s, s);
+  const t = e.walk * 7;
+  const st = Math.sin(t) * 3, bob = Math.abs(Math.sin(t)) * 1.5;
+  const sw = e.swing > 0 ? Math.sin((1 - e.swing / 0.3) * Math.PI) : 0;
+  c.lineJoin = 'round'; c.lineCap = 'round';
+  // 两条粗短腿（鲨鱼兵在陆地上用鳍走路）
+  for (const [lx, k] of [[-8, st], [6, -st]]) {
+    c.beginPath(); c.moveTo(lx, -8); c.quadraticCurveTo(lx + k, -2, lx + k * 1.4 + 3, 1); c.lineTo(lx + k * 1.4 - 4, 1); c.closePath();
+    c.fillStyle = K('#5c7484'); c.fill(); c.strokeStyle = OL; c.lineWidth = 1.2; c.stroke();
+  }
+  // 尾巴
+  c.beginPath(); c.moveTo(-18, -16 - bob); c.lineTo(-32, -28 - bob + st * 0.5); c.lineTo(-27, -15 - bob); c.lineTo(-32, -5 - bob - st * 0.5); c.closePath();
+  c.fillStyle = K('#4f6676'); c.fill(); c.strokeStyle = OL; c.lineWidth = 1.3; c.stroke();
+  // 身体
+  const body = () => { c.beginPath(); c.moveTo(-20, -16 - bob); c.quadraticCurveTo(-14, -30 - bob, 6, -28 - bob); c.quadraticCurveTo(20, -26 - bob, 22, -16 - bob); c.quadraticCurveTo(18, -6 - bob, 2, -6 - bob); c.quadraticCurveTo(-14, -6 - bob, -20, -16 - bob); c.closePath(); };
+  body(); c.fillStyle = K('#6d8696'); c.fill();
+  if (!FL) {
+    c.save(); body(); c.clip();
+    c.fillStyle = '#d9e2e4'; c.beginPath(); c.moveTo(-20, -13 - bob); c.quadraticCurveTo(0, -12 - bob, 22, -15 - bob); c.lineTo(22, 0); c.lineTo(-20, 0); c.closePath(); c.fill();
+    c.fillStyle = 'rgba(20,30,40,0.25)'; c.fillRect(-22, -34 - bob, 46, 7);
+    c.strokeStyle = 'rgba(30,40,50,0.5)'; c.lineWidth = 1; for (const x of [2, 5, 8]) { c.beginPath(); c.moveTo(x, -22 - bob); c.quadraticCurveTo(x + 1.5, -19 - bob, x, -16 - bob); c.stroke(); }
+    c.restore();
+  }
+  body(); c.strokeStyle = OL; c.lineWidth = 1.6; c.stroke();
+  // 背鳍
+  c.beginPath(); c.moveTo(-6, -28 - bob); c.quadraticCurveTo(-4, -40 - bob, 4, -42 - bob); c.quadraticCurveTo(2, -34 - bob, 6, -28 - bob); c.closePath();
+  c.fillStyle = K('#55707f'); c.fill(); c.strokeStyle = OL; c.lineWidth = 1.3; c.stroke();
+  // 锤头
+  c.save(); c.translate(20, -18 - bob); c.rotate(-0.1 - sw * 0.25);
+  const head = () => { c.beginPath(); c.moveTo(-2, -5); c.lineTo(4, -12); c.quadraticCurveTo(9, -14, 9, -9); c.lineTo(8, 9); c.quadraticCurveTo(8, 13, 4, 12); c.lineTo(-2, 5); c.closePath(); };
+  head(); c.fillStyle = K('#6d8696'); c.fill(); c.strokeStyle = OL; c.lineWidth = 1.4; c.stroke();
+  eyeBall(c, 6.5, -10, 2.4, 0.5, true);
+  c.strokeStyle = OL; c.lineWidth = 1.1; c.beginPath(); c.moveTo(1, 3); c.lineTo(6, 4); c.stroke();
+  c.fillStyle = '#f4efe0'; for (let i = 0; i < 3; i++) { c.beginPath(); c.moveTo(1.5 + i * 1.6, 3.2); c.lineTo(2.3 + i * 1.6, 5); c.lineTo(3.1 + i * 1.6, 3.4); c.closePath(); c.fill(); }
+  c.restore();
+  // 铁护肩和锁链：说明它是“兵”
+  c.beginPath(); c.moveTo(-2, -28 - bob); c.quadraticCurveTo(8, -30 - bob, 12, -24 - bob); c.lineTo(8, -20 - bob); c.quadraticCurveTo(3, -24 - bob, -3, -23 - bob); c.closePath();
+  c.fillStyle = K('#8a9096'); c.fill(); c.strokeStyle = OL; c.lineWidth = 1.1; c.stroke();
+  c.fillStyle = K('#c9a24a'); ell(c, 5, -26 - bob, 1.2, 1.2); c.fill();
+  // 胸鳍
+  c.save(); c.translate(6, -12 - bob); c.rotate(0.5 + sw * 0.8);
+  c.beginPath(); c.moveTo(0, 0); c.quadraticCurveTo(6, 4, 4, 11); c.quadraticCurveTo(0, 6, -3, 2); c.closePath();
+  c.fillStyle = K('#5c7484'); c.fill(); c.strokeStyle = OL; c.lineWidth = 1.1; c.stroke();
+  c.restore();
+  c.restore();
+  FL = false;
+}

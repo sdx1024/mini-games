@@ -27,6 +27,7 @@ export interface Enemy {
   r: number; flying: boolean; boss: boolean; path: number; d: number; off: number; x: number; y: number; ang: number;
   face: number; airY: number; atkCd: number; swing: number; hitFlash: number; hitK: number; dead: boolean; deadT: number;
   walk: number; blockedBy: Unit | null; stun: number; invuln: number; shell: number; shellUsed: boolean; stompCd: number; inkCd: number;
+  charge: boolean; ghost: number; healCd: number;
 }
 export interface Tower {
   type: TowerType; level: number; cd: number; ink: number; aimAng: number; recoil: number;
@@ -179,7 +180,8 @@ export class Game {
       id: nextId++, type, hp, maxHp: hp, speed: T.speed, dmg: Math.round(T.dmg * (w ? w.dmg : 1)), gold: T.gold, armor: T.armor,
       r: T.r, flying: !!T.flying, boss: !!T.boss, path, d: 0, off: T.boss ? 0 : rnd(-16, 16), x: 0, y: 0, ang: 0, face: 1, airY: 0,
       atkCd: 0, swing: 0, hitFlash: 0, hitK: 0, dead: false, deadT: 0, walk: Math.random() * 10,
-      blockedBy: null, stun: 0, invuln: 0, shell: 0, shellUsed: false, stompCd: 3.5, inkCd: 5
+      blockedBy: null, stun: 0, invuln: 0, shell: 0, shellUsed: false, stompCd: 3.5, inkCd: 5,
+      charge: type === 'shark', ghost: 0, healCd: 3
     };
     this.updateEnemyPos(e);
     e.face = Math.cos(e.ang) >= 0 ? 1 : -1;
@@ -278,6 +280,18 @@ export class Game {
     }
     this.sound('boomBig');
   }
+  jellyHeal(e: Enemy) {
+    let n = 0;
+    for (const o of this.enemies) {
+      if (o.dead || o === e || o.hp >= o.maxHp) continue;
+      if (dist(o.x, o.y, e.x, e.y) > 100) continue;
+      const amt = Math.min(o.maxHp - o.hp, o.maxHp * 0.1);
+      o.hp += amt; n++;
+      this.addNumber(o.x, o.y - o.r - o.airY - 6, '+' + Math.round(amt), '#7be06a');
+    }
+    this.addParticle(e.x, e.y - 18, 0, 0, 0.6, 100, '#9be08a', 'ring', 0);
+    if (n) for (let i = 0; i < 8; i++) this.addParticle(e.x + rnd(-20, 20), e.y - 20, rnd(-20, 20), rnd(-60, -30), rnd(0.4, 0.7), rnd(2, 3.5), '#b8ffb0', 'dot', -10);
+  }
   octoInk(e: Enemy) {
     let best: Plot | null = null, bd = 1e9;
     for (const p of this.plots) {
@@ -312,8 +326,23 @@ export class Game {
       }
       if (e.stun > 0) { e.stun -= dt; this.updateEnemyPos(e); continue; }
       if (e.type === 'octo') { e.inkCd -= dt; if (e.inkCd <= 0) { e.inkCd = 6; this.octoInk(e); } }
+      if (e.type === 'jelly') { e.healCd -= dt; if (e.healCd <= 0) { e.healCd = 4; this.jellyHeal(e); } }
+      if (e.ghost > 0) e.ghost -= dt;
       let b = e.blockedBy;
       if (b && b.hp <= 0) { e.blockedBy = null; b = null; }
+      if (b && e.charge && dist(e.x, e.y, b.x, b.y) < e.r + 34) {
+        // 锤头鲨冲撞：第一次被拦住时撞开拦路的人，冲过去 1.2 秒内不会再被拦
+        e.charge = false; e.ghost = 1.2; e.swing = 0.3;
+        this.hitBlocker(e, b);
+        if (b.hp > 0) {
+          const a = Math.atan2(b.y - e.y, b.x - e.x);
+          b.x += Math.cos(a) * 34; b.y += Math.sin(a) * 34; b.stun = 0.9;
+        }
+        this.releaseTarget(b);
+        e.blockedBy = null; b = null;
+        this.shake = Math.max(this.shake, 4);
+        this.sound('boomBig');
+      }
       if (b) {
         e.face = b.x > e.x ? 1 : -1;
         if (dist(e.x, e.y, b.x, b.y) < e.r + 30) {
@@ -346,7 +375,7 @@ export class Game {
   findMelee(cx: number, cy: number, rad: number) {
     let free: Enemy | null = null, fd = 1e9, busy: Enemy | null = null, bd = 1e9;
     for (const e of this.enemies) {
-      if (e.dead || e.flying || e.invuln > 0) continue;
+      if (e.dead || e.flying || e.invuln > 0 || e.ghost > 0) continue;
       const dd = dist(cx, cy, e.x, e.y);
       if (dd > rad) continue;
       if (!e.blockedBy) { if (dd < fd) { fd = dd; free = e; } }

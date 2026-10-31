@@ -295,16 +295,89 @@ export function buildTerrain(game: Game, res: number): HTMLCanvasElement {
   items.forEach(it => it.f());
   setOutline();
 
-  /* ---------- 整体调色：左上角暖光、四周压暗 ---------- */
+  /* ---------- 整体调色：左上角暖光、四周压暗；雾天、黄昏、夜晚各有一套 ---------- */
+  const mood = T.mood || 'day';
   c.save();
   c.globalCompositeOperation = 'soft-light';
   const lg = c.createLinearGradient(0, 0, W, H);
-  lg.addColorStop(0, 'rgba(255,230,170,0.55)'); lg.addColorStop(0.5, 'rgba(128,128,128,0)'); lg.addColorStop(1, 'rgba(20,40,70,0.5)');
+  if (mood === 'dusk') { lg.addColorStop(0, 'rgba(255,170,90,0.75)'); lg.addColorStop(0.55, 'rgba(200,110,90,0.25)'); lg.addColorStop(1, 'rgba(60,30,90,0.65)'); }
+  else { lg.addColorStop(0, 'rgba(255,230,170,0.55)'); lg.addColorStop(0.5, 'rgba(128,128,128,0)'); lg.addColorStop(1, 'rgba(20,40,70,0.5)'); }
   c.fillStyle = lg; c.fillRect(0, 0, W, H);
   c.restore();
+  if (mood === 'fog') {
+    // 去饱和 + 发白，再盖几层大片的雾团
+    c.save();
+    c.globalCompositeOperation = 'saturation'; c.fillStyle = 'rgba(128,128,128,0.45)'; c.fillRect(0, 0, W, H);
+    c.globalCompositeOperation = 'source-over'; c.fillStyle = 'rgba(205,215,218,0.22)'; c.fillRect(0, 0, W, H);
+    for (let i = 0; i < 26; i++) {
+      const x = srange(-60, W + 60), y = srange(60, H), r = srange(90, 200);
+      const fg = c.createRadialGradient(x, y, 0, x, y, r);
+      fg.addColorStop(0, 'rgba(225,232,235,0.22)'); fg.addColorStop(1, 'rgba(225,232,235,0)');
+      c.fillStyle = fg; c.beginPath(); c.ellipse(x, y, r * 1.6, r * 0.7, 0, 0, Math.PI * 2); c.fill();
+    }
+    c.restore();
+  } else if (mood === 'dusk') {
+    // 整体染成橘粉色，右上角是落日方向
+    c.save();
+    c.globalCompositeOperation = 'multiply';
+    // 陆地染暖色，海面染暮紫色，分开调免得海水发褐
+    c.save();
+    c.beginPath(); c.rect(0, 0, W, H); polyline(c, T.sea); c.closePath(); c.clip('evenodd');
+    const dg = c.createLinearGradient(0, 0, 0, H);
+    dg.addColorStop(0, 'rgb(255,196,140)'); dg.addColorStop(1, 'rgb(196,150,186)');
+    c.fillStyle = dg; c.fillRect(0, 0, W, H);
+    c.restore();
+    c.save();
+    polyline(c, T.sea); c.closePath(); c.clip();
+    c.fillStyle = 'rgb(206,176,214)'; c.fillRect(0, 0, W, H);
+    c.restore();
+    c.globalCompositeOperation = 'screen';
+    const sun = c.createRadialGradient(W * 0.9, 0, 0, W * 0.9, 0, H * 0.7);
+    sun.addColorStop(0, 'rgba(255,160,70,0.5)'); sun.addColorStop(1, 'rgba(255,160,70,0)');
+    c.fillStyle = sun; c.fillRect(0, 0, W, H);
+    c.restore();
+    // 海面上的落日反光
+    c.save();
+    polyline(c, T.sea); c.closePath(); c.clip();
+    c.globalCompositeOperation = 'screen';
+    for (let i = 0; i < 90; i++) {
+      const x = srange(0, W), y = srange(0, H);
+      if (!game.inSea(x, y)) continue;
+      c.fillStyle = `rgba(255,${(150 + srnd() * 60) | 0},90,${(0.18 + srnd() * 0.2).toFixed(2)})`;
+      ell(c, x, y, srange(10, 34), srange(1.2, 2.6)); c.fill();
+    }
+    c.restore();
+  } else if (mood === 'night') {
+    // 整体压成深蓝，再点亮灯塔、窗户和岸边的火把
+    c.save();
+    c.globalCompositeOperation = 'multiply';
+    c.fillStyle = 'rgb(92,108,150)'; c.fillRect(0, 0, W, H);
+    c.globalCompositeOperation = 'lighter';
+    const glow = (x, y, r, col, a) => {
+      const gg = c.createRadialGradient(x, y, 0, x, y, r);
+      gg.addColorStop(0, `rgba(${col},${a})`); gg.addColorStop(1, `rgba(${col},0)`);
+      c.fillStyle = gg; c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill();
+    };
+    glow(lx, ly - 150, 260, '255,200,110', 0.32);
+    glow(lx, ly - 10, 160, '255,190,100', 0.22);
+    T.houses.forEach(h => glow(h[0], h[1] - 30 * h[2], 90 * h[2], '255,180,90', 0.3));
+    L.flags.forEach(f => glow(f[0], f[1] - 50, 80, '255,150,70', 0.25));
+    c.restore();
+    // 月光倒影和星星点点的海面反光
+    c.save();
+    polyline(c, T.sea); c.closePath(); c.clip();
+    c.globalCompositeOperation = 'screen';
+    for (let i = 0; i < 70; i++) {
+      const x = srange(0, W), y = srange(0, H);
+      if (!game.inSea(x, y)) continue;
+      c.fillStyle = `rgba(190,215,255,${(0.12 + srnd() * 0.18).toFixed(2)})`;
+      ell(c, x, y, srange(6, 22), srange(1, 2)); c.fill();
+    }
+    c.restore();
+  }
   const vg = c.createRadialGradient(W / 2, H * 0.5, H * 0.28, W / 2, H * 0.5, H * 0.75);
   vg.addColorStop(0, 'rgba(0,0,0,0)');
-  vg.addColorStop(1, 'rgba(8,16,12,0.5)');
+  vg.addColorStop(1, mood === 'night' ? 'rgba(4,8,20,0.7)' : mood === 'fog' ? 'rgba(40,50,55,0.35)' : 'rgba(8,16,12,0.5)');
   c.fillStyle = vg;
   c.fillRect(0, 0, W, H);
   return cv;

@@ -1,6 +1,6 @@
 # 灯塔守望
 
-原创卡通塔防游戏，主项目在 `lighthouse/` 目录（Vite + TypeScript + Phaser 3）。运行方法、目录结构、换素材的方法都在 [lighthouse/README.md](lighthouse/README.md)。
+原创卡通塔防游戏（8 关战役、科技树、彩蛋），主项目在 `lighthouse/` 目录（Vite + TypeScript + Phaser 3）。运行方法、目录结构、换素材的方法都在 [lighthouse/README.md](lighthouse/README.md)。
 
 ```bash
 cd lighthouse

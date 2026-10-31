@@ -1,5 +1,5 @@
 export type TowerType = 'guard' | 'harpoon' | 'firework';
-export type EnemyType = 'crab' | 'loach' | 'octo' | 'flyer' | 'turtle' | 'boss';
+export type EnemyType = 'crab' | 'loach' | 'octo' | 'flyer' | 'turtle' | 'jelly' | 'shark' | 'boss';
 
 export interface TowerLevel { hp?: number; dmg: number; armor?: number; regen?: number; rate?: number; range: number; rad?: number; }
 export interface TowerDef { name: string; cost: number; desc: string; lv: TowerLevel[]; }
@@ -41,6 +41,8 @@ export const ETYPES: Record<EnemyType, EnemyDef> = {
   octo: { hp: 110, speed: 26, dmg: 7, gold: 22, armor: 0, r: 20, name: '章鱼巫师' },
   flyer: { hp: 52, speed: 62, dmg: 6, gold: 15, armor: 0, r: 16, name: '飞鱼', flying: true },
   turtle: { hp: 260, speed: 28, dmg: 16, gold: 30, armor: 0.60, r: 22, name: '铁壳海龟' },
+  jelly: { hp: 120, speed: 32, dmg: 6, gold: 24, armor: 0, r: 18, name: '治愈水母' },
+  shark: { hp: 210, speed: 50, dmg: 22, gold: 32, armor: 0.25, r: 21, name: '锤头鲨' },
   boss: { hp: 1250, speed: 24, dmg: 34, gold: 200, armor: 0.20, r: 40, name: '寄居蟹将军', boss: true }
 };
 
@@ -50,5 +52,7 @@ export const EINFO: Record<EnemyType, string> = {
   octo: '会朝塔喷墨让它变慢，优先干掉！',
   flyer: '会飞！卫兵和火焰炮台都打不到',
   turtle: '铁壳挡掉一半多物理伤害，用火焰炮台轰它',
+  jelly: '每隔几秒给周围敌人回血，优先干掉！',
+  shark: '第一次被拦住时会撞开卫兵冲过去，用弩塔和炮台集火',
   boss: '血很厚，半血时缩壳无敌，还会跺脚震退卫兵'
 };

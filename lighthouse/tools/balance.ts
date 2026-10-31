@@ -2,8 +2,14 @@ declare const process: { argv: string[] };
 import { Game } from '../src/sim/game';
 import { LEVELS } from '../src/data/levels';
 import { type TowerType } from '../src/data/units';
-/* 第二个参数 all 表示科技全满，例如 npm run balance 3 all */
-const TECH_ARG = process.argv[3] === 'all' ? { guard: 3, harpoon: 3, firework: 3, hero: 3, logi: 3 } : {};
+/* 第二个参数是科技档位，例如 npm run balance 3 all；第三个参数 quick 只跑混合建造的三种打法
+   mid ≈ 打完前 4 关能攒到的 11 颗星，high ≈ 打完前 6 关的 18 颗星，all = 科技全满 */
+const PRESETS: Record<string, Record<string, number>> = {
+  mid: { guard: 2, harpoon: 2, firework: 1, hero: 1, logi: 2 },
+  high: { guard: 3, harpoon: 2, firework: 2, hero: 2, logi: 2 },
+  all: { guard: 3, harpoon: 3, firework: 3, hero: 3, logi: 3 }
+};
+const TECH_ARG = PRESETS[process.argv[3]] || {};
 
 type Strategy = { name: string; order: (g: Game) => [number, TowerType][]; skills: boolean; early: boolean; maxTowers?: number };
 
@@ -26,9 +32,19 @@ const STRATS: Strategy[] = [
   { name: '混合建造+技能+提前开战', order: cycle(['guard', 'harpoon', 'firework', 'harpoon']), skills: true, early: true }
 ];
 
+/* 调参用：环境变量 HPS=0.9 把这一关所有波次的血量乘 0.9；VERB=1 打印每波漏了哪些敌人 */
+const VERB = !!(globalThis as any).process.env.VERB;
+const HPS = Number((globalThis as any).process.env.HPS || 1);
 function run(levelIdx: number, s: Strategy) {
-  const g = new Game(LEVELS[levelIdx], TECH_ARG);
+  const L0 = LEVELS[levelIdx];
+  const L = HPS === 1 ? L0 : { ...L0, waves: L0.waves.map(w => ({ ...w, hp: w.hp * HPS })) };
+  const g = new Game(L, TECH_ARG);
   const order = s.order(g).slice(0, s.maxTowers ?? 99);
+  const leaks: Record<number, Record<string, number>> = {};
+  if (VERB) {
+    const orig = g.reachGoal.bind(g);
+    g.reachGoal = (e: any) => { const w = (leaks[g.wave] ||= {}); w[e.type] = (w[e.type] || 0) + 1; orig(e); };
+  }
   let steps = 0;
   while (g.state === 'playing' && steps < 60 * 60 * 25) {
     let pending = false;
@@ -55,11 +71,12 @@ function run(levelIdx: number, s: Strategy) {
     steps++;
   }
   const res = g.state === 'victory' ? `胜利 ${g.stars}星` : '失败';
+  if (VERB) for (const w in leaks) console.log(`    第${w}波漏掉`, JSON.stringify(leaks[w]));
   return `${s.name.padEnd(12, '　')} ${res.padEnd(6, ' ')} 剩命 ${String(g.lives).padStart(2)} 打到第 ${g.wave}/${g.level.waves.length} 波 用时 ${Math.round(steps / 60)}s`;
 }
 
 const only = process.argv[2] ? [Number(process.argv[2]) - 1] : LEVELS.map((_, i) => i);
 for (const li of only) {
   console.log(`\n== 第 ${li + 1} 关 ${LEVELS[li].name} ==`);
-  for (const s of STRATS) console.log(run(li, s));
+  for (const s of process.argv[4] === 'quick' ? STRATS.slice(3) : STRATS) console.log(run(li, s));
 }

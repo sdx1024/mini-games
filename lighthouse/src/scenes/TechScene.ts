@@ -136,7 +136,7 @@ export class TechScene extends Phaser.Scene {
     c.add(text(this, 360, y + 54, '彩蛋收集', 34, '#5a3a1a', 'center', false));
     c.add(text(this, 360, y + 96, '每找到一个奖励 1 颗科技星', 18, '#7a6040', 'center', false));
     EGGS.forEach((e, i) => {
-      const yy = y + 160 + i * 128, got = progress.eggs && progress.eggs[e.id];
+      const yy = y + 150 + i * 110, got = progress.eggs && progress.eggs[e.id];
       c.add(img(this, x + 34, yy - 26, starTex(this, 22, !!got)));
       c.add(text(this, x + 100, yy - 12, got ? e.name : '？？？', 24, got ? '#4a3018' : '#8a8070', 'left', false));
       const t = text(this, x + 100, yy + 24, got ? e.desc : '提示：' + e.hint, 18, got ? '#6b5636' : '#9a8f78', 'left', false);

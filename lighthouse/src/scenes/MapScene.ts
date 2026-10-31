@@ -120,7 +120,7 @@ function mapTex(scene) {
     });
 
     /* 森林：避开关卡点、土路、灯塔、山脉和村庄 */
-    const villages = [[300, 968], [515, 725], [565, 700]];
+    const villages = [[300, 850], [560, 660], [605, 640]];
     const free = (x, y) => {
       let d = 1e9;
       for (const n of nodes) d = Math.min(d, Math.hypot(n[0] - x, n[1] - y) - 80);
