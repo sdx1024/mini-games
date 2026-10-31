@@ -316,7 +316,7 @@ export class GameScene extends Phaser.Scene {
     } else this.heroBeam.setVisible(false);
     const cdTxt = h.hp > 0 && h.skillCd > 0 ? Math.ceil(h.skillCd) + 's' : '';
     if (this.heroCd.text !== cdTxt) this.heroCd.setText(cdTxt);
-    this.heroCd.setPosition(h.x, h.y - 78);
+    this.heroCd.setPosition(h.x, h.y - 96);
   }
 
   syncProjectiles() {
@@ -441,9 +441,9 @@ export class GameScene extends Phaser.Scene {
     const h = g.hero;
     if (h.hp > 0) {
       const f = h.hp / h.maxHp;
-      O.fillStyle(0x0f0a06, 0.6).fillRoundedRect(h.x - 23.5, h.y - 66.5, 47, 8, 4);
-      O.fillStyle(0x7a1f1f, 1).fillRoundedRect(h.x - 22, h.y - 65, 44, 5, 2.5);
-      O.fillStyle(f > 0.5 ? 0x7be06a : (f > 0.25 ? 0xffd45c : 0xef5b5b), 1).fillRoundedRect(h.x - 22, h.y - 65, Math.max(5, 44 * f), 5, 2.5);
+      O.fillStyle(0x0f0a06, 0.6).fillRoundedRect(h.x - 23.5, h.y - 84.5, 47, 8, 4);
+      O.fillStyle(0x7a1f1f, 1).fillRoundedRect(h.x - 22, h.y - 83, 44, 5, 2.5);
+      O.fillStyle(f > 0.5 ? 0x7be06a : (f > 0.25 ? 0xffd45c : 0xef5b5b), 1).fillRoundedRect(h.x - 22, h.y - 83, Math.max(5, 44 * f), 5, 2.5);
       if (this.heroSelected) this.dashedEllipse(O, h.x, h.y + 2, 30, 14, 0xffe066, 1, 3, vt);
     }
     if (this.drag && this.drag.moved && h.hp > 0) {
@@ -908,8 +908,8 @@ export class GameScene extends Phaser.Scene {
   heroGrab(x, y, hb) {
     const h = this.g.hero;
     if (this.menu || this.gullMode || this.rallyMode || h.hp <= 0 || hb) return false;
-    const dh = dist(x, y, h.x, h.y - 20);
-    if (dh > 46) return false;
+    const dh = dist(x, y, h.x, h.y - 30);
+    if (dh > 50) return false;
     return !this.g.plots.some(p => dist(x, y, p.x, p.y) < dh);
   }
   handleTap(x, y, hb) {

@@ -61,7 +61,7 @@ export const EANIM = {
   boss: { f: drawBoss, k: 3, n: 8, box: [170, 120, 76, 92] }
 };
 export const GUARD_BOX = [84, 74, 42, 64];
-export const HERO_BOX = [84, 84, 42, 70];
+export const HERO_BOX = [92, 104, 46, 88];
 
 export function animFrame(walk: number, k: number, n: number) {
   const ph = ((walk * k) % TAU + TAU) % TAU;
