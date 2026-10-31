@@ -744,63 +744,168 @@ export function drawGuardBody(c,g){
   FL=false;
 }
 
-export function guardPostBody(c,lvl){
-  stoneBase(c,64,10);
-  const wh=30+lvl*2;
-  const wall=()=>{ c.beginPath(); c.rect(-26,-10-wh,52,wh); };
-  shade(c,wall,'#e6d8bb','rgba(80,60,40,0.30)',null,0,-10-wh/2,1.8);
-  c.strokeStyle='#6b4a2e'; c.lineWidth=3.2;
-  c.beginPath();
-  c.moveTo(-26,-10-wh*0.5); c.lineTo(26,-10-wh*0.5);
-  c.moveTo(-14,-10-wh); c.lineTo(-14,-10); c.moveTo(14,-10-wh); c.lineTo(14,-10);
-  c.moveTo(-26,-10-wh); c.lineTo(-14,-10-wh*0.5); c.moveTo(14,-10-wh*0.5); c.lineTo(26,-10-wh);
-  c.stroke();
-  c.strokeStyle=OL; c.lineWidth=1.8; wall(); c.stroke();
-  const door=()=>{ c.beginPath(); c.moveTo(-8,-10); c.lineTo(-8,-25); c.quadraticCurveTo(0,-34,8,-25); c.lineTo(8,-10); c.closePath(); };
-  shade(c,door,'#6a4426','rgba(20,10,0,0.35)',null,0,-20,1.5);
-  c.strokeStyle='rgba(30,15,5,0.5)'; c.lineWidth=1;
-  c.beginPath(); c.moveTo(-3,-29); c.lineTo(-3,-10); c.moveTo(3,-29); c.lineTo(3,-10); c.stroke();
-  c.fillStyle='#b8bec4';
-  for(const [dx,dy] of [[-5.5,-22],[5.5,-22],[-5.5,-14],[5.5,-14]]){ ell(c,dx,dy,0.9,0.9); c.fill(); }
-  if(lvl>=2){
-    for(const wx of [-22,16]){
-      c.fillStyle='#ffd98a'; rr(c,wx,-10-wh+5,6,8,1); c.fill();
-      c.strokeStyle=OL; c.lineWidth=1.2; c.stroke();
+/* 卫兵哨所：1 级石木岗哨小屋，2 级加木制瞭望台，3 级石砌小要塞（旗帜在游戏里单独画，会飘动） */
+function stoneWall(c, pts, base, rows, R, dark) {
+  poly(c, pts); c.fillStyle = base; c.fill();
+  c.save(); poly(c, pts); c.clip();
+  const ys = pts.map(p => p[1]), xs = pts.map(p => p[0]);
+  const y0 = Math.min(...ys), y1 = Math.max(...ys), x0 = Math.min(...xs), x1 = Math.max(...xs);
+  const rh = (y1 - y0) / rows;
+  for (let r = 0; r <= rows + 2; r++) {
+    const y = y1 - r * rh;
+    for (let x = x0 - 8 + (r % 2) * 5; x < x1 + 8; x += 10) {
+      c.fillStyle = `rgba(${R() < 0.5 ? '40,34,28' : '255,250,235'},${0.05 + R() * 0.09})`;
+      c.fillRect(x, y - rh, 10, rh);
     }
   }
-  const ry=-10-wh;
-  const roofCol=lvl===1?'#8a5a34':(lvl===2?'#b5513a':'#4e6170');
-  const roof=()=>{ c.beginPath(); c.moveTo(-34,ry+3); c.lineTo(-4,ry-26-lvl*3); c.lineTo(4,ry-26-lvl*3); c.lineTo(34,ry+3); c.lineTo(30,ry+6); c.lineTo(-30,ry+6); c.closePath(); };
-  shade(c,roof,roofCol,'rgba(30,10,5,0.35)','rgba(255,220,180,0.18)',0,ry-10,1.8);
-  c.save(); roof(); c.clip();
-  c.strokeStyle='rgba(30,10,5,0.4)'; c.lineWidth=1;
-  for(let i=1;i<6;i++){
-    const yy=ry-26-lvl*3+i*6.5;
-    c.beginPath(); c.moveTo(-40,yy); c.lineTo(40,yy); c.stroke();
-    for(let k=-6;k<=6;k++){ const xx=k*6+(i%2?3:0); c.beginPath(); c.moveTo(xx,yy-6.5); c.lineTo(xx,yy); c.stroke(); }
+  c.strokeStyle = 'rgba(40,34,28,0.42)'; c.lineWidth = 0.8;
+  for (let r = 0; r <= rows + 2; r++) {
+    const y = y1 - r * rh;
+    c.beginPath(); c.moveTo(x0 - 10, y); c.lineTo(x1 + 10, y); c.stroke();
+    for (let x = x0 - 8 + (r % 2) * 5; x < x1 + 8; x += 10) { c.beginPath(); c.moveTo(x, y); c.lineTo(x, y - rh); c.stroke(); }
   }
+  if (dark) { c.fillStyle = dark; c.fillRect(x0 - 10, y0 - 10, x1 - x0 + 20, y1 - y0 + 20); }
   c.restore();
-  if(lvl>=2){
-    const sy=ry-6;
-    const sh=()=>{ c.beginPath(); c.moveTo(-6,sy-6); c.lineTo(6,sy-6); c.lineTo(6,sy); c.quadraticCurveTo(5,sy+5,0,sy+8); c.quadraticCurveTo(-5,sy+5,-6,sy); c.closePath(); };
-    shade(c,sh,'#36618a','rgba(10,20,40,0.35)','rgba(255,255,255,0.2)',0,sy,1.3);
-    c.strokeStyle='#d8b04a'; c.lineWidth=1.2; sh(); c.stroke();
-    c.fillStyle='#d8b04a'; c.fillRect(-1,sy-5,2,11);
+  poly(c, pts); c.strokeStyle = LINE; c.lineWidth = 1.1; c.stroke();
+}
+function slateRoof(c, pts, col, rows, R) {
+  poly(c, pts); fillLine(c, col, 1.2);
+  c.save(); poly(c, pts); c.clip();
+  const [a, b, cc, d] = pts;
+  for (let k = 1; k < rows; k++) {
+    const t = k / rows;
+    const ax = a[0] + (d[0] - a[0]) * t, ay = a[1] + (d[1] - a[1]) * t, bx = b[0] + (cc[0] - b[0]) * t, by = b[1] + (cc[1] - b[1]) * t;
+    c.strokeStyle = 'rgba(15,18,22,0.45)'; c.lineWidth = 1; c.beginPath(); c.moveTo(ax, ay); c.lineTo(bx, by); c.stroke();
+    c.strokeStyle = 'rgba(255,255,255,0.10)'; c.beginPath(); c.moveTo(ax, ay + 1.1); c.lineTo(bx, by + 1.1); c.stroke();
   }
-  if(lvl>=3){
-    const tx=-30,ty=-6;
-    const tw=()=>{ c.beginPath(); c.rect(tx-9,ty-44,18,44); };
-    shade(c,tw,'#9a958a','rgba(20,20,30,0.35)','rgba(255,250,230,0.18)',tx,ty-22,1.6);
-    bricks(c,tw,tx-9,ty-44,18,6,7.4,9);
-    for(let k=0;k<3;k++){
-      shade(c,()=>{ c.beginPath(); c.rect(tx-10+k*7.3,ty-51,5.4,7); },'#a5a094','rgba(20,20,30,0.3)',null,tx,ty-48,1.2);
-    }
-    c.fillStyle='#24160e'; rr(c,tx-2,ty-34,4,8,2); c.fill();
+  for (let i = 0; i < 4; i++) { c.fillStyle = 'rgba(110,120,70,0.3)'; ell(c, a[0] + (cc[0] - a[0]) * R(), a[1] + (cc[1] - a[1]) * R(), 2.5, 1.2); c.fill(); }
+  c.fillStyle = 'rgba(255,240,210,0.12)'; poly(c, [a, b, [b[0] + (cc[0] - b[0]) * 0.12, b[1] + (cc[1] - b[1]) * 0.12], [a[0] + (d[0] - a[0]) * 0.12, a[1] + (d[1] - a[1]) * 0.12]]); c.fill();
+  c.restore();
+}
+function heater(c, x, y, s) {
+  c.save(); c.translate(x, y); c.scale(s, s);
+  poly(c, [[-6, -7], [6, -7], [6, 1], [0, 8], [-6, 1]]); fillLine(c, '#2c5a8a', 1);
+  c.fillStyle = '#d8b04a'; c.fillRect(-1, -6, 2, 12); c.fillRect(-5, -2.5, 10, 2);
+  poly(c, [[-6, -7], [6, -7], [6, 1], [0, 8], [-6, 1]]); c.strokeStyle = '#d8b04a'; c.lineWidth = 1; c.stroke();
+  c.restore();
+}
+function torch(c, x, y) {
+  c.strokeStyle = '#2b2b2e'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(x, y); c.lineTo(x + 2.5, y - 5); c.stroke();
+  const g = c.createRadialGradient(x + 2.5, y - 8, 0.5, x + 2.5, y - 8, 10); g.addColorStop(0, 'rgba(255,200,100,0.5)'); g.addColorStop(1, 'rgba(255,200,100,0)');
+  c.fillStyle = g; ell(c, x + 2.5, y - 8, 10, 10); c.fill();
+  c.fillStyle = '#ffb347'; c.beginPath(); c.moveTo(x + 0.5, y - 6); c.quadraticCurveTo(x + 2.5, y - 13, x + 4.5, y - 6); c.closePath(); c.fill();
+  c.fillStyle = '#fff1b0'; ell(c, x + 2.5, y - 7.5, 0.9, 1.6); c.fill();
+}
+function spearRack(c, x, y) {
+  c.strokeStyle = '#4a3220'; c.lineWidth = 1.4;
+  c.beginPath(); c.moveTo(x - 6, y); c.lineTo(x - 6, y - 12); c.moveTo(x + 6, y); c.lineTo(x + 6, y - 12); c.moveTo(x - 8, y - 9); c.lineTo(x + 8, y - 9); c.stroke();
+  for (const dx of [-4, 0, 4]) {
+    c.strokeStyle = '#7a5530'; c.lineWidth = 1.1; c.beginPath(); c.moveTo(x + dx, y); c.lineTo(x + dx + 1.5, y - 26); c.stroke();
+    c.fillStyle = '#b8bec4'; poly(c, [[x + dx + 0.3, y - 26], [x + dx + 1.5, y - 31], [x + dx + 2.7, y - 26]]); c.fill();
   }
-  if(lvl>=3){
-    c.fillStyle='#d8b04a'; c.strokeStyle=OL; c.lineWidth=1.2;
-    ell(c,0,ry-27-lvl*3,3,3); c.fill(); c.stroke();
+}
+function guardHut(c, R, lit) {
+  // 石头底座
+  poly(c, [[-36, 4], [-36, -3], [36, -3], [36, 4], [30, 8], [-30, 8]]); fillLine(c, '#837d70', 1);
+  // 侧墙（暗面）：下半石头，上半木板
+  stoneWall(c, [[6, -2], [32, -10], [32, -22], [6, -14]], '#8a8476', 3, R, 'rgba(20,20,30,0.22)');
+  poly(c, [[6, -14], [32, -22], [32, -40], [6, -32]]); fillLine(c, '#6b4a2e', 1);
+  c.strokeStyle = 'rgba(25,14,6,0.55)'; c.lineWidth = 0.8;
+  for (let i = 1; i < 6; i++) { const x = 6 + i * 26 / 6; c.beginPath(); c.moveTo(x, -14 - (x - 6) * 8 / 26); c.lineTo(x, -32 - (x - 6) * 8 / 26); c.stroke(); }
+  c.fillStyle = 'rgba(20,12,6,0.25)'; poly(c, [[6, -14], [32, -22], [32, -40], [6, -32]]); c.fill();
+  // 侧墙箭孔
+  rr(c, 18, -31, 2.4, 9, 1); c.fillStyle = '#1b1612'; c.fill();
+  // 正面：下半石头，上半木板
+  stoneWall(c, [[-30, -2], [6, -2], [6, -14], [-30, -14]], '#9a9384', 3, R);
+  poly(c, [[-30, -14], [6, -14], [6, -32], [-30, -32]]); fillLine(c, '#80592f', 1);
+  c.strokeStyle = 'rgba(30,16,6,0.55)'; c.lineWidth = 0.8;
+  for (let i = 1; i < 7; i++) { const x = -30 + i * 36 / 7; c.beginPath(); c.moveTo(x, -14); c.lineTo(x, -32); c.stroke(); }
+  c.fillStyle = 'rgba(255,230,190,0.10)'; c.fillRect(-30, -32, 18, 18);
+  // 山墙
+  poly(c, [[-31, -32], [7, -32], [-12, -52]]); fillLine(c, '#80592f', 1);
+  c.strokeStyle = 'rgba(30,16,6,0.55)'; c.lineWidth = 0.8;
+  for (let i = 1; i < 6; i++) { const x = -31 + i * 38 / 6; const top = -32 - (20 * (1 - Math.abs(x + 12) / 19)); c.beginPath(); c.moveTo(x, -32); c.lineTo(x, Math.min(-32, top)); c.stroke(); }
+  heater(c, -12, -40, 0.75);
+  // 门：石拱 + 厚木门 + 铁箍
+  c.beginPath(); c.moveTo(-20, -2); c.lineTo(-20, -17); c.quadraticCurveTo(-12, -26, -4, -17); c.lineTo(-4, -2); c.closePath(); fillLine(c, '#8f897b', 1);
+  c.beginPath(); c.moveTo(-17, -2); c.lineTo(-17, -16); c.quadraticCurveTo(-12, -22, -7, -16); c.lineTo(-7, -2); c.closePath(); fillLine(c, '#4a3220', 1);
+  c.fillStyle = '#2b2b2e'; c.fillRect(-17, -14, 10, 1.3); c.fillRect(-17, -7, 10, 1.3);
+  if (lit) { rr(c, -27, -28, 7, 7, 1); fillLine(c, '#e8b85a', 0.9); c.strokeStyle = '#3b2a1c'; c.lineWidth = 0.8; c.beginPath(); c.moveTo(-23.5, -28); c.lineTo(-23.5, -21); c.stroke(); }
+  torch(c, 0, -16);
+  // 屋顶
+  slateRoof(c, [[-12, -56], [16, -64], [37, -36], [9, -28]], '#4d5763', 6, R);
+  poly(c, [[-12, -56], [-34, -30], [-31, -28], [-12, -51]]); fillLine(c, '#4a3220', 1);
+  poly(c, [[-12, -56], [9, -28], [12, -30], [-10, -58]]); fillLine(c, '#3b2818', 1);
+  c.fillStyle = 'rgba(20,14,8,0.25)'; poly(c, [[6, -32], [32, -40], [32, -36], [6, -28]]); c.fill();
+}
+export function guardPostBody(c, lvl) {
+  const R = lrng(900 + lvl);
+  c.fillStyle = 'rgba(12,20,10,0.35)'; ell(c, 6, 6, 50, 13); c.fill();
+  if (lvl === 1) {
+    guardHut(c, R, false);
+    spearRack(c, -38, 6);
+    return;
   }
+  if (lvl === 2) {
+    // 左侧木制瞭望台
+    const px = -40;
+    c.strokeStyle = LINE; c.lineWidth = 3.4;
+    for (const x of [px - 9, px + 9]) { c.beginPath(); c.moveTo(x, 6); c.lineTo(x, -62); c.stroke(); }
+    c.strokeStyle = '#6b4a2e'; c.lineWidth = 2;
+    for (const x of [px - 9, px + 9]) { c.beginPath(); c.moveTo(x, 6); c.lineTo(x, -62); c.stroke(); }
+    c.strokeStyle = '#5a3d26'; c.lineWidth = 1.4;
+    c.beginPath(); c.moveTo(px - 9, -8); c.lineTo(px + 9, -34); c.moveTo(px + 9, -8); c.lineTo(px - 9, -34); c.moveTo(px - 9, -36); c.lineTo(px + 9, -58); c.moveTo(px + 9, -36); c.lineTo(px - 9, -58); c.stroke();
+    guardHut(c, R, true);
+    poly(c, [[px - 14, -60], [px + 14, -60], [px + 14, -66], [px - 14, -66]]); fillLine(c, '#80592f', 1);
+    c.strokeStyle = '#4a3220'; c.lineWidth = 1.2;
+    c.beginPath(); c.moveTo(px - 13, -66); c.lineTo(px - 13, -75); c.lineTo(px + 13, -75); c.lineTo(px + 13, -66); c.stroke();
+    for (const x of [-6, 0, 6]) { c.beginPath(); c.moveTo(px + x, -66); c.lineTo(px + x, -75); c.stroke(); }
+    poly(c, [[px - 16, -77], [px, -88], [px + 16, -77], [px + 13, -75], [px - 13, -75]]); fillLine(c, '#8a3a2b', 1);
+    c.fillStyle = 'rgba(255,230,200,0.15)'; poly(c, [[px - 16, -77], [px, -88], [px, -76]]); c.fill();
+    spearRack(c, 42, 6);
+    heater(c, 40, -18, 0.6);
+    return;
+  }
+  // 3 级：石砌小要塞
+  const tx = -36;
+  // 主堡侧墙和正面
+  stoneWall(c, [[12, 0], [36, -8], [36, -52], [12, -44]], '#8a8476', 9, R, 'rgba(20,20,30,0.22)');
+  stoneWall(c, [[-26, 0], [12, 0], [12, -44], [-26, -44]], '#a29b8b', 9, R);
+  // 城垛
+  for (let i = 0; i < 5; i++) { const x = -26 + i * 8; rr(c, x, -50, 5, 6, 0.5); fillLine(c, '#a29b8b', 0.9); }
+  for (let i = 0; i < 3; i++) { const x = 14 + i * 8; poly(c, [[x, -46 - (x - 12) / 3], [x + 5, -47.6 - (x - 12) / 3], [x + 5, -53.6 - (x - 12) / 3], [x, -52 - (x - 12) / 3]]); fillLine(c, '#8a8476', 0.9); }
+  // 城门 + 铁闸
+  c.beginPath(); c.moveTo(-16, 0); c.lineTo(-16, -18); c.quadraticCurveTo(-7, -30, 2, -18); c.lineTo(2, 0); c.closePath(); fillLine(c, '#1d1814', 1.1);
+  c.save(); c.beginPath(); c.moveTo(-16, 0); c.lineTo(-16, -18); c.quadraticCurveTo(-7, -30, 2, -18); c.lineTo(2, 0); c.closePath(); c.clip();
+  c.strokeStyle = '#4a4e52'; c.lineWidth = 1.2;
+  for (let x = -14; x < 2; x += 3.5) { c.beginPath(); c.moveTo(x, -28); c.lineTo(x, -3); c.stroke(); }
+  for (let y = -24; y < -2; y += 4) { c.beginPath(); c.moveTo(-17, y); c.lineTo(3, y); c.stroke(); }
+  c.restore();
+  // 门洞石拱
+  c.strokeStyle = 'rgba(40,34,28,0.6)'; c.lineWidth = 2.2; c.beginPath(); c.moveTo(-16, -18); c.quadraticCurveTo(-7, -30, 2, -18); c.stroke();
+  // 挂毯旗
+  poly(c, [[-12, -42], [-2, -42], [-2, -32], [-7, -29], [-12, -32]]); fillLine(c, '#2c5a8a', 0.9);
+  c.fillStyle = '#d8b04a'; c.fillRect(-7.6, -40, 1.2, 8); c.fillRect(-10, -37, 6, 1.2);
+  torch(c, -21, -16); torch(c, 5, -16);
+  // 侧墙箭孔
+  for (const [x, y] of [[20, -30], [29, -33]]) { rr(c, x, y, 2.2, 8, 1); c.fillStyle = '#1b1612'; c.fill(); }
+  // 角楼：圆塔 + 锥形石板顶
+  const tw = () => { c.beginPath(); c.moveTo(tx - 11, 2); c.lineTo(tx - 11, -64); c.lineTo(tx + 11, -64); c.lineTo(tx + 11, 2); c.quadraticCurveTo(tx, 6, tx - 11, 2); c.closePath(); };
+  tw(); c.fillStyle = '#9a9384'; c.fill();
+  c.save(); tw(); c.clip();
+  for (let r = 0; r < 10; r++) { const y = 2 - r * 6.8; c.strokeStyle = 'rgba(40,34,28,0.42)'; c.lineWidth = 0.8; c.beginPath(); c.moveTo(tx - 12, y); c.lineTo(tx + 12, y); c.stroke(); for (let x = tx - 11 + (r % 2) * 4; x < tx + 11; x += 8) { c.beginPath(); c.moveTo(x, y); c.lineTo(x, y - 6.8); c.stroke(); } }
+  const tg = c.createLinearGradient(tx - 11, 0, tx + 11, 0); tg.addColorStop(0, 'rgba(255,245,220,0.18)'); tg.addColorStop(0.5, 'rgba(0,0,0,0)'); tg.addColorStop(1, 'rgba(20,20,30,0.35)');
+  c.fillStyle = tg; c.fillRect(tx - 12, -66, 24, 72);
+  c.restore();
+  tw(); c.strokeStyle = LINE; c.lineWidth = 1.1; c.stroke();
+  for (const y of [-22, -44]) { rr(c, tx - 1.2, y, 2.4, 8, 1); c.fillStyle = '#1b1612'; c.fill(); }
+  rr(c, tx - 13, -68, 26, 5, 1); fillLine(c, '#8a8476', 1);
+  poly(c, [[tx - 14, -68], [tx, -92], [tx + 14, -68]]); fillLine(c, '#4d5763', 1.1);
+  c.save(); poly(c, [[tx - 14, -68], [tx, -92], [tx + 14, -68]]); c.clip();
+  for (let k = 1; k < 5; k++) { c.strokeStyle = 'rgba(15,18,22,0.45)'; c.lineWidth = 1; c.beginPath(); c.moveTo(tx - 14, -68 - k * 5); c.lineTo(tx + 14, -68 - k * 5); c.stroke(); }
+  c.fillStyle = 'rgba(20,20,30,0.3)'; poly(c, [[tx, -92], [tx + 14, -68], [tx + 3, -68]]); c.fill();
+  c.restore();
+  spearRack(c, 44, 6);
 }
 
 export function harpoonBody(c,lvl){

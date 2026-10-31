@@ -180,8 +180,9 @@ export class GameScene extends Phaser.Scene {
           add(o, 0);
         } else if (t.type === 'guard') {
           add(img(this, p.x, p.y, 'towers', 'guard' + lvl), 0);
-          if (lvl >= 3) s.b2 = add(img(this, p.x - 30, p.y - 57, 'towers', 'banner_blue_22_1_0'), 0.2);
-          s.b1 = add(img(this, p.x + 22, p.y - 42 - 2 * lvl, 'towers', `banner_blue_${30 + lvl * 4}_${lvl >= 2 ? 1 : 0}_0`), 0.2);
+          const bp = [[[16, -62, 30]], [[-40, -88, 26]], [[24, -54, 30], [-36, -92, 22]]][lvl - 1];
+          s.b1 = add(img(this, p.x + bp[0][0], p.y + bp[0][1], 'towers', `banner_blue_${bp[0][2]}_1_0`), 0.2);
+          if (bp[1]) s.b2 = add(img(this, p.x + bp[1][0], p.y + bp[1][1], 'towers', `banner_blue_${bp[1][2]}_1_0`), 0.2);
         } else if (t.type === 'harpoon') {
           add(img(this, p.x, p.y, 'towers', 'harpoon' + lvl), 0);
           const bh = 18 + (lvl - 1) * 4, H2 = 36 + lvl * 6, top = -bh - H2;
