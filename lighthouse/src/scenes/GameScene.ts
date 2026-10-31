@@ -1,10 +1,10 @@
 // @ts-nocheck
 import Phaser from 'phaser';
-import { Game, W, H, GULL_CD, SKILL_CD, GULL_R, type Enemy, type Plot, type Guard } from '../sim/game';
+import { Game, W, H, GULL_R, type Enemy, type Plot, type Guard } from '../sim/game';
 import { LEVELS } from '../data/levels';
-import { TDEF, ETYPES, EINFO, upgradeCost, type TowerType } from '../data/units';
+import { TDEF, ETYPES, EINFO, type TowerType } from '../data/units';
 import { RES, EANIM, animFrame, swingFrame, ROCKET_COLS } from '../art/textures';
-import { setupCamera, ensureTerrain, progress, saveSettings } from './common';
+import { setupCamera, ensureTerrain, progress, saveSettings, findEgg } from './common';
 import { saveProgress } from '../util/save';
 import { img, text, uiTex, panelTex, roundTex, parchTex, faceTex, iconTex, heartTex, coinTex, titleTex, ribbonTex, warFlagTex, btnTex, rv, nine } from '../ui/kit';
 import { starTex } from './MapScene';
@@ -53,12 +53,13 @@ export class GameScene extends Phaser.Scene {
     this.eSpr = new Map(); this.gSpr = new Map(); this.tSpr = new Map(); this.pSpr = new Map();
     this.partPool = []; this.boomPool = []; this.numPool = []; this.coinPool = []; this.birdPool = [];
     this.beams = []; this.plotFlags = []; this.hud = {}; this.overlay = null;
+    this.egg = { lhTaps: [], party: 0, whale: null, whaleNext: 30 + Math.random() * 25 };
   }
 
   create() {
     setupCamera(this);
     const L = LEVELS[this.levelIdx];
-    const g = this.g = new Game(L);
+    const g = this.g = new Game(L, progress.tech);
     g.sound = (n) => { if (AU[n]) AU[n](); };
     AU.setTrack(L.id === 3 ? 'boss' : 'battle');
     const genKey = ensureTerrain(this, this.levelIdx);
@@ -79,6 +80,7 @@ export class GameScene extends Phaser.Scene {
     this.heroBeam = img(this, 0, 0, 'misc', 'hbeam').setVisible(false).setDepth(2400);
     this.heroCd = text(this, 0, 0, '', 14).setDepth(2900);
     this.buildHud();
+    this.setupEggs();
     this.input.on('pointerdown', p => this.onDown(p));
     this.input.on('pointermove', p => this.onMove(p));
     this.input.on('pointerup', p => this.onUp(p));
@@ -133,6 +135,15 @@ export class GameScene extends Phaser.Scene {
     }
     // 灯塔光束
     this.beams.forEach((b, k) => b.setRotation(vt * 0.6 + k * Math.PI));
+    const rb = this.egg.rb;
+    if (rb) {
+      const on = this.egg.party > 0;
+      this.beams.forEach(b => b.setVisible(!on));
+      rb.forEach((b, k) => {
+        b.setVisible(on);
+        if (on) b.setRotation(vt * 0.6 + k * Math.PI).setTexture('egg_rb' + (Math.floor(vt * 6 + k * 3) % 6)).setAlpha(Math.min(1, this.egg.party));
+      });
+    }
     // 石台小旗与发光
     const U = this.under; U.clear();
     g.plots.forEach((p, i) => {
@@ -147,6 +158,12 @@ export class GameScene extends Phaser.Scene {
         }
       }
     });
+    for (const b of g.burns) {
+      const a = clamp(b.t, 0, 1) * (0.55 + 0.15 * Math.sin(vt * 18 + b.x));
+      U.fillStyle(0x3a1a0a, 0.35 * clamp(b.t, 0, 1)).fillEllipse(b.x, b.y, b.rad * 2.1, b.rad * 1.05);
+      U.fillStyle(0xff7a2c, 0.35 * a).fillEllipse(b.x, b.y, b.rad * 1.8, b.rad * 0.85);
+      U.fillStyle(0xffc25c, 0.3 * a).fillEllipse(b.x, b.y, b.rad * 1.0, b.rad * 0.45);
+    }
     if (g.gull) {
       const k = clamp(g.gull.t / g.gull.dur, 0, 1);
       U.fillStyle(0xffe9a8, 0.25 * (1 - k)).fillCircle(g.gull.x, g.gull.y, GULL_R);
@@ -158,6 +175,7 @@ export class GameScene extends Phaser.Scene {
     this.syncHero();
     this.syncProjectiles();
     this.syncFx();
+    this.updateEggs();
     this.drawOver();
   }
 
@@ -476,17 +494,17 @@ export class GameScene extends Phaser.Scene {
     if (this.menu) {
       const p = this.menu.plot, sel = this.menu.sel;
       if (sel && sel.range) {
-        if (p.tower) this.dashedCircle(O, p.x, p.y, TDEF[p.tower.type].lv[p.tower.level - 1].range, 0xffffff, 0.6);
+        if (p.tower) this.dashedCircle(O, p.x, p.y, this.g.towerStat(p.tower.type, p.tower.level - 1).range, 0xffffff, 0.6);
         O.fillStyle(0xffe066, 0.12).fillCircle(p.x, p.y, sel.range);
         this.dashedCircle(O, p.x, p.y, sel.range, 0xffe066, 0.9);
       } else if (p.tower) {
-        const r = TDEF[p.tower.type].lv[p.tower.level - 1].range;
+        const r = this.g.towerStat(p.tower.type, p.tower.level - 1).range;
         O.fillStyle(0xffe066, 0.12).fillCircle(p.x, p.y, r);
         this.dashedCircle(O, p.x, p.y, r, 0xffe066, 0.9);
       }
     }
     if (this.rallyMode && this.rallyMode.tower) {
-      const r = TDEF.guard.lv[this.rallyMode.tower.level - 1].range;
+      const r = this.g.towerStat('guard', this.rallyMode.tower.level - 1).range;
       O.fillStyle(0x5fb6d8, 0.12).fillCircle(this.rallyMode.x, this.rallyMode.y, r);
       this.dashedCircle(O, this.rallyMode.x, this.rallyMode.y, r, 0xffe066, 0.9);
     }
@@ -682,7 +700,7 @@ export class GameScene extends Phaser.Scene {
     const ready = h.skillCd <= 0 && h.hp > 0;
     H2.skillOn.setVisible(ready); H2.skillOff.setVisible(!ready);
     H2.skillIcon.setAlpha(ready ? 1 : 0.55);
-    if (h.skillCd > 0) { HG.fillStyle(0x0e1418, 0.55); HG.slice(sx, sy, 27, -Math.PI / 2, -Math.PI / 2 + TAU * (h.skillCd / SKILL_CD), false); HG.fillPath(); }
+    if (h.skillCd > 0) { HG.fillStyle(0x0e1418, 0.55); HG.slice(sx, sy, 27, -Math.PI / 2, -Math.PI / 2 + TAU * (h.skillCd / g.mods.skillCd), false); HG.fillPath(); }
     H2.skillCd.setText(h.skillCd > 0 ? '' + Math.ceil(h.skillCd) : '');
     if (g.glow && g.glow.id === 'skill') { const k = 0.5 + 0.5 * Math.sin(vt * 8); HG.lineStyle(4 + k * 3, 0xffe66e, 0.5 + 0.5 * k).strokeCircle(sx, sy, 37 + k * 5); }
     this.addCircleHit(sx, sy, 35, () => {
@@ -694,7 +712,7 @@ export class GameScene extends Phaser.Scene {
     const gr = g.gullCd <= 0;
     H2.gullOn.setVisible(gr); H2.gullOff.setVisible(!gr);
     H2.gullIcon.setRotation(this.gullMode ? Math.sin(vt * 8) * 0.2 : 0);
-    if (!gr) { HG.fillStyle(0x0e1418, 0.6); HG.slice(gx, gy, 42, -Math.PI / 2, -Math.PI / 2 + TAU * (g.gullCd / GULL_CD), false); HG.fillPath(); }
+    if (!gr) { HG.fillStyle(0x0e1418, 0.6); HG.slice(gx, gy, 42, -Math.PI / 2, -Math.PI / 2 + TAU * (g.gullCd / g.mods.gullCd), false); HG.fillPath(); }
     H2.gullCd.setText(gr ? '' : '' + Math.ceil(g.gullCd));
     if (this.gullMode) this.dashedCircle(HG, gx, gy, 52, 0xffe066, 1, 4, vt);
     if (g.glow && g.glow.id === 'gull') { const k = 0.5 + 0.5 * Math.sin(vt * 8); HG.lineStyle(4 + k * 3, 0xffe66e, 0.5 + 0.5 * k).strokeCircle(gx, gy, 52 + k * 5); }
@@ -794,9 +812,9 @@ export class GameScene extends Phaser.Scene {
 
   /* ======================= 建塔菜单 ======================= */
   statLines(type: TowerType, a: number, b?: number) {
-    const A = TDEF[type].lv[a], B = b !== undefined ? TDEF[type].lv[b] : null;
+    const A = this.g.towerStat(type, a), B = b !== undefined ? this.g.towerStat(type, b) : null;
     const f = (v, w, s = '') => (B ? `${v}→${w}${s}` : `${v}${s}`);
-    if (type === 'guard') return [`生命 ${f(A.hp, B && B.hp)} · 攻击 ${f(A.dmg, B && B.dmg)}`, `护甲 ${f(Math.round(A.armor * 100), B && Math.round(B.armor * 100), '%')} · 卫兵 ×3`];
+    if (type === 'guard') return [`生命 ${f(A.hp, B && B.hp)} · 攻击 ${f(A.dmg, B && B.dmg)}`, `护甲 ${f(Math.round(A.armor * 100), B && Math.round(B.armor * 100), '%')} · 卫兵 ×${this.g.mods.guardCount}`];
     if (type === 'harpoon') return [`伤害 ${f(A.dmg, B && B.dmg)} · 射程 ${f(A.range, B && B.range)}`, `每 ${f(A.rate, B && B.rate, ' 秒')}射一发`];
     return [`伤害 ${f(A.dmg, B && B.dmg)} · 射程 ${f(A.range, B && B.range)}`, `爆炸半径 ${f(A.rad, B && B.rad)}`];
   }
@@ -806,21 +824,21 @@ export class GameScene extends Phaser.Scene {
       const defs: TowerType[] = ['guard', 'harpoon', 'firework'];
       const angles = [-2.62, -1.5708, -0.52];
       defs.forEach((d, i) => items.push({
-        kind: d, angle: angles[i], price: TDEF[d].cost, cost: TDEF[d].cost,
-        title: TDEF[d].name, lines: [TDEF[d].desc].concat(this.statLines(d, 0)), range: TDEF[d].lv[0].range,
+        kind: d, angle: angles[i], price: g.towerCost(d), cost: g.towerCost(d),
+        title: TDEF[d].name, lines: [TDEF[d].desc].concat(this.statLines(d, 0)), range: g.towerStat(d, 0).range,
         action: () => { if (!g.buildTower(plot, d)) { AU.snap(); g.showToast('金币不足', plot.x, plot.y - 40, '#ff9a9a'); } else this.menu = null; }
       }));
     } else {
       if (t.level < 3) {
-        const c = upgradeCost(t.type, t.level);
+        const c = g.upCost(t.type, t.level);
         items.push({
-          kind: 'up', angle: -2.45, price: c, cost: c, title: `升级到 ${t.level + 1} 级`, lines: this.statLines(t.type, t.level - 1, t.level), range: TDEF[t.type].lv[t.level].range,
+          kind: 'up', angle: -2.45, price: c, cost: c, title: `升级到 ${t.level + 1} 级`, lines: this.statLines(t.type, t.level - 1, t.level), range: g.towerStat(t.type, t.level).range,
           action: () => { if (g.upgradeTower(plot)) this.menu = null; else { AU.snap(); g.showToast('金币不足', plot.x, plot.y - 40, '#ff9a9a'); } }
         });
       }
       if (t.type === 'guard') items.push({ kind: 'rally', angle: -1.5708, price: 0, instant: true, action: () => { this.rallyMode = plot; this.menu = null; AU.snap(); } });
-      const refund = Math.floor(t.invested * 0.7);
-      items.push({ kind: 'sell', angle: -0.69, price: refund, title: '出售' + TDEF[t.type].name, lines: [`退还 ${refund} 金币（投入的 70%）`], action: () => { g.sellTower(plot); this.menu = null; } });
+      const refund = Math.floor(t.invested * g.mods.sell);
+      items.push({ kind: 'sell', angle: -0.69, price: refund, title: '出售' + TDEF[t.type].name, lines: [`退还 ${refund} 金币（投入的 ${Math.round(g.mods.sell * 100)}%）`], action: () => { g.sellTower(plot); this.menu = null; } });
     }
     this.menu = { plot, items, t: 0, sel: null, ver: 0 };
     this.hud.menuVer = -1;
@@ -934,11 +952,185 @@ export class GameScene extends Phaser.Scene {
       this.rallyMode = null;
       return;
     }
+    if (this.eggTap(x, y)) return;
     for (const p of g.plots) if (dist(x, y, p.x, p.y) < 44) { this.openMenu(p); AU.snap(); return; }
     const h = g.hero;
     if (h.hp > 0 && dist(x, y, h.x, h.y) < 44) { this.heroSelected = !this.heroSelected; AU.snap(); return; }
     if (this.heroSelected && h.hp > 0) { g.commandHero(x, y); this.heroSelected = false; return; }
     this.heroSelected = false;
+  }
+
+  /* ======================= 彩蛋 ======================= */
+  eggTex() {
+    uiTex(this, 'egg_whale', 96, 40, c => {
+      c.fillStyle = 'rgba(20,40,60,0.35)'; c.beginPath(); c.ellipse(48, 34, 46, 7, 0, 0, Math.PI * 2); c.fill();
+      c.beginPath(); c.moveTo(4, 34); c.quadraticCurveTo(10, 8, 46, 6); c.quadraticCurveTo(82, 6, 92, 34); c.closePath();
+      c.fillStyle = '#3d5566'; c.fill(); c.strokeStyle = 'rgba(16,26,34,0.85)'; c.lineWidth = 1.6; c.stroke();
+      c.fillStyle = 'rgba(200,225,235,0.35)'; c.beginPath(); c.ellipse(36, 15, 22, 5, -0.15, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#2e4352'; c.beginPath(); c.moveTo(60, 9); c.lineTo(70, -2); c.lineTo(72, 12); c.closePath(); c.fill(); c.stroke();
+      c.fillStyle = '#152028'; c.beginPath(); c.arc(20, 24, 2, 0, Math.PI * 2); c.fill();
+      c.strokeStyle = 'rgba(230,245,250,0.8)'; c.lineWidth = 2; c.beginPath(); c.moveTo(2, 33); c.quadraticCurveTo(48, 28, 94, 33); c.stroke();
+    }, 6);
+    uiTex(this, 'egg_bottle', 30, 14, c => {
+      c.save(); c.translate(15, 7); c.rotate(-0.25);
+      c.fillStyle = 'rgba(80,160,120,0.85)'; c.beginPath(); c.ellipse(-2, 0, 10, 5, 0, 0, Math.PI * 2); c.fill();
+      c.fillRect(6, -2.2, 6, 4.4);
+      c.strokeStyle = 'rgba(20,50,40,0.9)'; c.lineWidth = 1; c.beginPath(); c.ellipse(-2, 0, 10, 5, 0, 0, Math.PI * 2); c.stroke();
+      c.fillStyle = '#a0784a'; c.fillRect(11, -2, 3.5, 4);
+      c.fillStyle = '#f2e6c4'; c.fillRect(-7, -2, 8, 3.5);
+      c.fillStyle = 'rgba(255,255,255,0.6)'; c.fillRect(-8, -3.8, 9, 1.2);
+      c.restore();
+    }, 4);
+    uiTex(this, 'egg_cat', 22, 22, c => {
+      c.fillStyle = 'rgba(12,20,10,0.35)'; c.beginPath(); c.ellipse(11, 21, 9, 2.5, 0, 0, Math.PI * 2); c.fill();
+      const body = () => { c.beginPath(); c.moveTo(4, 21); c.quadraticCurveTo(3, 10, 9, 9); c.quadraticCurveTo(15, 9, 16, 21); c.closePath(); };
+      body(); c.fillStyle = '#d98a3c'; c.fill(); c.strokeStyle = 'rgba(40,24,10,0.85)'; c.lineWidth = 1; c.stroke();
+      c.strokeStyle = '#d98a3c'; c.lineWidth = 2.2; c.lineCap = 'round'; c.beginPath(); c.moveTo(15, 20); c.quadraticCurveTo(21, 19, 19, 13); c.stroke();
+      c.beginPath(); c.arc(10, 7, 4.6, 0, Math.PI * 2); c.fillStyle = '#e09444'; c.fill(); c.strokeStyle = 'rgba(40,24,10,0.85)'; c.lineWidth = 1; c.stroke();
+      c.fillStyle = '#e09444'; c.beginPath(); c.moveTo(6, 5); c.lineTo(6.5, 0.5); c.lineTo(9, 3.5); c.closePath(); c.fill(); c.stroke();
+      c.beginPath(); c.moveTo(14, 5); c.lineTo(13.5, 0.5); c.lineTo(11, 3.5); c.closePath(); c.fill(); c.stroke();
+      c.strokeStyle = 'rgba(120,60,20,0.7)'; c.lineWidth = 0.8; for (const y of [13, 16]) { c.beginPath(); c.moveTo(6, y); c.lineTo(9, y - 0.5); c.stroke(); }
+      c.strokeStyle = '#1d140e'; c.lineWidth = 0.9; c.beginPath(); c.moveTo(7.6, 7); c.lineTo(9, 7.4); c.moveTo(11, 7.4); c.lineTo(12.4, 7); c.stroke();
+    }, 3);
+  }
+  seaSpot(frac: number, depth: number) {
+    const sh = this.g.level.terrain.shore, g = this.g;
+    for (let k = 0; k < 20; k++) {
+      const i = clamp(Math.round((frac + (k % 2 ? 1 : -1) * k * 0.02) * (sh.length - 1)), 1, sh.length - 2);
+      const [x, y] = sh[i], [x1, y1] = sh[i + 1], [x0, y0] = sh[i - 1];
+      let nx = -(y1 - y0), ny = x1 - x0; const n = Math.hypot(nx, ny) || 1; nx /= n; ny /= n;
+      if (!g.inSea(x + nx * 30, y + ny * 30)) { nx = -nx; ny = -ny; }
+      const px = x + nx * depth, py = y + ny * depth;
+      if (px > 20 && px < W - 20 && py < H - 160 && g.inSea(px, py)) return [px, py];
+    }
+    return null;
+  }
+  whaleSpot() {
+    const L = this.g.level, keep = [[76, 1166, 80], [156, 1218, 55], [636, 1198, 75]];
+    for (let k = 0; k < 40; k++) {
+      const p = this.seaSpot(0.08 + Math.random() * 0.84, 70 + Math.random() * 90);
+      if (!p) continue;
+      const [x, y] = p;
+      if (y > 1250 || x < 50 || x > 670) continue;
+      if (keep.some(([kx, ky, r]) => Math.hypot(x - kx, y - ky) < r)) continue;
+      if (x > 40 && x < 420 && y > 1030 && y < 1140) continue;
+      if (L.terrain.jetties.some(j => Math.hypot(x - j[0], y - j[1]) < 70)) continue;
+      return p;
+    }
+    return null;
+  }
+  setupEggs() {
+    this.eggTex();
+    // 彩虹灯光：预先画好 6 种颜色的光束轮流切换（Canvas 模式不支持给图片染色）
+    if (!this.textures.exists('egg_rb0')) {
+      for (let i = 0; i < 6; i++) {
+        const cv = document.createElement('canvas'); cv.width = 236; cv.height = 98;
+        const c = cv.getContext('2d');
+        const col = Phaser.Display.Color.HSVToRGB(i / 6, 0.75, 1);
+        const gr = c.createLinearGradient(0, 0, 230, 0);
+        gr.addColorStop(0, `rgba(${col.r},${col.g},${col.b},0.6)`); gr.addColorStop(0.55, `rgba(${col.r},${col.g},${col.b},0.2)`); gr.addColorStop(1, `rgba(${col.r},${col.g},${col.b},0)`);
+        c.fillStyle = gr; c.beginPath(); c.moveTo(0, 44.5); c.lineTo(235, 1); c.lineTo(235, 97); c.lineTo(0, 53.5); c.closePath(); c.fill();
+        this.textures.addCanvas('egg_rb' + i, cv);
+      }
+    }
+    this.egg.rb = this.beams.map(b => this.add.image(b.x, b.y, 'egg_rb0').setOrigin(0, 0.5).setScale(2).setDepth(-799).setVisible(false));
+    const L = this.g.level;
+    if (L.id === 1) {
+      const p = this.seaSpot(0.42, 46);
+      if (p) this.egg.bottle = { x: p[0], y: p[1], spr: img(this, 0, 0, 'egg_bottle').setDepth(-880) };
+    }
+    if (L.id === 2) {
+      const [hx, hy, hs] = L.terrain.houses[0];
+      this.egg.cat = { x: hx - 4 * hs, y: hy + 1, spr: img(this, 0, 0, 'egg_cat').setDepth(hy + 2), jump: 0 };
+    }
+  }
+  eggFound(id: string, name: string) {
+    if (!findEgg(id)) return;
+    this.g.showBanner('发现彩蛋：' + name, 2.6);
+    this.g.showToast('科技星 +1', W / 2, 440, '#9be08a');
+    AU.upgrade();
+  }
+  updateEggs() {
+    const g = this.g, E = this.egg, vt = this.vt;
+    const dt = Math.min(0.1, this.game.loop.delta / 1000);
+    if (E.party > 0) {
+      E.party -= dt; E.partyWas = true;
+      if (Math.random() < dt * 6) {
+        const [lx, ly] = g.level.terrain.lighthouse;
+        const cols = ['#ff6b6b', '#ffd45c', '#7be06a', '#5fb6ff', '#c58cff'];
+        g.sparks(lx + Phaser.Math.FloatBetween(-60, 60), ly - 180 + Phaser.Math.FloatBetween(-40, 30), 10, cols[(Math.random() * cols.length) | 0]);
+      }
+    }
+    if (E.bottle) {
+      const b = E.bottle;
+      b.spr.setPosition(b.x, b.y + Math.sin(vt * 2) * 2.5).setRotation(Math.sin(vt * 1.6) * 0.18);
+    }
+    if (E.cat) {
+      const c = E.cat;
+      if (c.jump > 0) c.jump -= dt;
+      const j = c.jump > 0 ? Math.sin((1 - c.jump / 0.5) * Math.PI) * 12 : 0;
+      c.spr.setPosition(c.x - 11, c.y - 22 - j + (c.jump > 0 ? 0 : Math.sin(vt * 1.5) * 0.4));
+    }
+    // 鲸鱼：战斗进行中偶尔在海面冒头喷水，停留 5 秒
+    if (g.state === 'playing' && !this.paused) {
+      if (!E.whale) {
+        E.whaleNext -= dt * this.speed;
+        if (E.whaleNext <= 0) {
+          E.whaleNext = 40 + Math.random() * 30;
+          const p = this.whaleSpot();
+          if (p) E.whale = { x: p[0], y: p[1], t: 0, life: 5.5, spr: img(this, 0, 0, 'egg_whale').setDepth(-870), hit: false };
+        }
+      } else {
+        const w = E.whale;
+        w.t += dt;
+        const up = clamp(w.t / 0.6, 0, 1) * clamp((w.life - w.t) / 0.6, 0, 1);
+        w.spr.setPosition(w.x - 48, w.y - 34 + (1 - up) * 22).setAlpha(up).setScale(1 / RES * (w.hit ? 1 + Math.sin(clamp(w.t * 3, 0, Math.PI)) * 0.15 : 1));
+        if (up > 0.8 && Math.random() < dt * (w.hit ? 30 : 6)) {
+          for (let i = 0; i < (w.hit ? 3 : 1); i++) g.addParticle(w.x - 18 + Phaser.Math.FloatBetween(-3, 3), w.y - 32, Phaser.Math.FloatBetween(-25, 25), Phaser.Math.FloatBetween(-130, -80), Phaser.Math.FloatBetween(0.5, 0.9), Phaser.Math.FloatBetween(1.5, 3), '#e8f6ff', 'dot', 160);
+        }
+        if (w.t > w.life) { w.spr.destroy(); E.whale = null; }
+      }
+    }
+  }
+  eggTap(x, y) {
+    const g = this.g, E = this.egg;
+    if (E.whale && !E.whale.hit && dist(x, y, E.whale.x, E.whale.y - 18) < 50) {
+      E.whale.hit = true; E.whale.life = Math.max(E.whale.life, E.whale.t + 2.2);
+      AU.coin(); g.showToast('哗啦——', E.whale.x, E.whale.y - 60, '#e8f6ff');
+      this.eggFound('whale', '路过的鲸鱼');
+      return true;
+    }
+    if (E.bottle && dist(x, y, E.bottle.x, E.bottle.y) < 26) { AU.snap(); this.showLetter(); return true; }
+    if (E.cat && dist(x, y, E.cat.x, E.cat.y - 10) < 22) {
+      E.cat.jump = 0.5; AU.snap(); g.showToast('喵～', E.cat.x, E.cat.y - 40, '#fff4c0');
+      this.eggFound('cat', '渔村的猫');
+      return true;
+    }
+    const [lx, ly] = g.level.terrain.lighthouse;
+    if (Math.abs(x - lx) < 45 && y > ly - 190 && y < ly - 10) {
+      const now = this.vt;
+      E.lhTaps = E.lhTaps.filter(t => now - t < 2).concat(now);
+      AU.snap();
+      if (E.lhTaps.length >= 5) {
+        E.lhTaps = []; E.party = 8;
+        g.showHint('嘿！别闹了，船都看不清了！', 4);
+        this.eggFound('party', '灯塔派对');
+      }
+      return true;
+    }
+    return false;
+  }
+  showLetter() {
+    if (this.overlay) return;
+    this.paused = true;
+    const c = this.overlayBase('dim_letter', 'rgba(8,20,26,0.55)', 'rgba(4,10,14,0.85)');
+    const x = 70, y = 300, w = 580, h = 560;
+    c.add(img(this, x, y, parchTex(this, w, h)));
+    c.add(text(this, W / 2, y + 56, '瓶子里的信', 30, '#5a3a1a', 'center', false));
+    const lines = ['致下一位守望人：', '', '潮水越来越不安分了。', '螃蟹们夜里排着队上岸，', '章鱼在礁石后面念咒。', '', '只要灯还亮着，', '它们就找不到村子。', '', '—— 老守望人 · 第三十七个冬天'];
+    lines.forEach((l, i) => c.add(text(this, x + 50, y + 120 + i * 32, l, 21, i === lines.length - 1 ? '#8a6a3a' : '#5a4326', 'left', false)));
+    this.overlayButton(c, W / 2 - 120, y + h - 100, 240, 70, '收好', '#4f9a5c', 28, () => this.hidePause());
+    this.eggFound('bottle', '漂流瓶');
   }
 
   /* ======================= 暂停与结算 ======================= */

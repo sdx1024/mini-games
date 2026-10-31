@@ -36,3 +36,20 @@ export function ensureTerrain(scene: Phaser.Scene, levelIdx: number) {
 export function isUnlocked(idx: number) {
   return idx === 0 || (progress.stars[LEVELS[idx - 1].id] || 0) > 0;
 }
+
+/* ---------- 科技星和彩蛋 ---------- */
+import { techSpent } from '../data/tech';
+export function starsEarned() {
+  return LEVELS.reduce((s, L) => s + (progress.stars[L.id] || 0), 0) + Object.keys(progress.eggs || {}).filter(k => progress.eggs[k]).length;
+}
+export function starsAvailable() {
+  return starsEarned() - techSpent(progress.tech || {});
+}
+/* 记录彩蛋，第一次发现返回 true */
+export function findEgg(id: string) {
+  progress.eggs = progress.eggs || {};
+  if (progress.eggs[id]) return false;
+  progress.eggs[id] = true;
+  saveProgress(progress);
+  return true;
+}

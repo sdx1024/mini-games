@@ -2,6 +2,7 @@ import { TAU, clamp, dist, rnd } from '../util/math';
 import { Path, pointInPoly } from './path';
 import { TDEF, ETYPES, upgradeCost, type TowerType, type EnemyType } from '../data/units';
 import type { LevelDef } from '../data/levels';
+import { techMods, type TechLevels, type TechMods } from '../data/tech';
 
 export const W = 720, H = 1280;
 export const PREP_TIME = 18;
@@ -63,6 +64,8 @@ export class Game {
   numbers: Num[] = [];
   coins: Coin[] = [];
   booms: { x: number; y: number; rad: number; t: number }[] = [];
+  burns: { x: number; y: number; rad: number; t: number; tick: number }[] = [];
+  mods: TechMods;
   birds: Bird[] = [];
   spawnQueue: { t: number; type: EnemyType; path: number }[] = [];
   guards: Guard[] = [];
@@ -81,16 +84,17 @@ export class Game {
   livesLost = 0; totalKills = 0; stars = 0;
   sound: Sound = () => {};
 
-  constructor(level: LevelDef) {
+  constructor(level: LevelDef, tech?: TechLevels) {
+    this.mods = techMods(tech);
     this.level = level;
     this.paths = level.paths.map(p => new Path(p));
-    this.gold = level.startGold;
+    this.gold = level.startGold + this.mods.gold;
     this.lives = level.lives;
     this.prepT = level.firstPrep;
     this.plots = level.plots.map((p, i) => ({ x: p[0], y: p[1], tower: null, pulse: Math.random() * TAU, idx: i }));
     const [hx, hy] = level.heroStart;
     this.hero = {
-      type: 'hero', x: hx, y: hy, hp: 230, maxHp: 230, dmg: 16, level: 1, xp: 0, armor: 0.1,
+      type: 'hero', x: hx, y: hy, hp: Math.round(230 * this.mods.heroHp), maxHp: Math.round(230 * this.mods.heroHp), dmg: 16, level: 1, xp: 0, armor: 0.1,
       face: -1, walk: 0, moveTo: null, cmd: false, moving: false, target: null, side: 0, atkCd: 0, swing: 0,
       hitFlash: 0, stun: 0, respawn: 0, skillCd: 0, beam: null, dead: false, calm: 9, fallT: 0, fx: 0, fy: 0, fface: 1
     };
@@ -194,13 +198,14 @@ export class Game {
     e.y = p.y + Math.sin(p.ang + Math.PI / 2) * e.off;
     if (e.flying) e.airY = 40 + Math.sin(this.simT * 2.6 + e.walk) * 7;
   }
-  damageEnemy(e: Enemy, amt: number, kind: 'phys' | 'magic') {
+  damageEnemy(e: Enemy, amt: number, kind: 'phys' | 'magic', crit = false) {
     if (!e || e.dead || e.invuln > 0) return;
     const d = kind === 'phys' && e.armor ? amt * (1 - e.armor) : amt;
     e.hp -= d;
     e.hitFlash = 0.14;
     e.hitK = 0.16;
-    this.addNumber(e.x + rnd(-8, 8), e.y - e.r - e.airY, rnd(0.85, 1.15) * d, kind === 'phys' ? '#ffffff' : '#ffd45c');
+    if (crit) this.addNumber(e.x + rnd(-8, 8), e.y - e.r - e.airY - 6, Math.round(d) + '!', '#ffb347', true);
+    else this.addNumber(e.x + rnd(-8, 8), e.y - e.r - e.airY, rnd(0.85, 1.15) * d, kind === 'phys' ? '#ffffff' : '#ffd45c');
     if (e.hp <= 0) this.killEnemy(e);
   }
   killEnemy(e: Enemy) {
@@ -230,12 +235,12 @@ export class Game {
     b.fallT = 0.9; b.fx = b.x; b.fy = b.y; b.fface = b.face;
     if (b.type === 'guard') {
       const g = b as Guard;
-      g.hp = 0; g.respawn = 10; g.target = null;
+      g.hp = 0; g.respawn = this.mods.guardRespawn; g.target = null;
       this.puff(g.x, g.y - 8, 7, '#c9d6dd');
       g.x = g.plot.x; g.y = g.plot.y + 10;
     } else {
       const h = b as Hero;
-      h.hp = 0; h.dead = true; h.respawn = 15; h.target = null; h.moveTo = null; h.cmd = false;
+      h.hp = 0; h.dead = true; h.respawn = this.mods.heroRespawn; h.target = null; h.moveTo = null; h.cmd = false;
       this.puff(h.x, h.y - 10, 10, '#ffe0a0');
       this.sound('lose');
     }
@@ -365,7 +370,7 @@ export class Game {
 
   /* ---------- 卫兵 ---------- */
   makeGuard(t: Tower, idx: number): Guard {
-    const st = TDEF.guard.lv[t.level - 1];
+    const st = this.towerStat('guard', t.level - 1);
     const g: Guard = {
       type: 'guard', hp: st.hp!, maxHp: st.hp!, dmg: st.dmg, armor: st.armor!, regen: st.regen!,
       x: t.x, y: t.y + 8, idx, walk: Math.random() * 10, face: 1, moving: false, side: 0,
@@ -377,13 +382,13 @@ export class Game {
   }
   placeGuardHome(g: Guard) {
     const t = g.plot.tower!;
-    const ang = g.idx * 2.1;
+    const ang = g.idx * TAU / this.mods.guardCount + 0.3;
     g.homeX = t.rallyX + Math.cos(ang) * 18;
     g.homeY = t.rallyY + Math.sin(ang) * 14;
   }
   respawnGuard(g: Guard) {
     const t = g.plot.tower!;
-    const st = TDEF.guard.lv[t.level - 1];
+    const st = this.towerStat('guard', t.level - 1);
     g.hp = st.hp!; g.maxHp = st.hp!; g.dmg = st.dmg; g.armor = st.armor!; g.regen = st.regen!;
     g.lvl = t.level; g.x = g.plot.x; g.y = g.plot.y + 8; g.stun = 0; g.target = null; g.atkCd = 0; g.calm = 9;
     this.placeGuardHome(g);
@@ -523,33 +528,42 @@ export class Game {
     const h = this.hero;
     if (h.hp <= 0 || h.skillCd > 0) return false;
     const { ang, hits } = this.skillAim();
-    h.skillCd = SKILL_CD;
+    h.skillCd = this.mods.skillCd;
     h.beam = { ang, t: 0.55 };
     h.face = Math.cos(ang) > 0 ? 1 : -1;
     for (const e of hits) {
-      this.damageEnemy(e, 42 + h.level * 16, 'magic');
-      if (!e.dead) e.stun = 1.5;
+      this.damageEnemy(e, (42 + h.level * 16) * this.mods.skillDmg, 'magic');
+      if (!e.dead) e.stun = this.mods.skillStun;
     }
     this.shake = 6;
     this.sound('beam');
     return true;
   }
 
-  /* ---------- 塔 ---------- */
+  /* ---------- 塔（数值都经过科技加成） ---------- */
+  towerStat(type: TowerType, idx: number) {
+    const m = this.mods, st = { ...TDEF[type].lv[idx] };
+    if (type === 'guard') { st.hp = Math.round(st.hp! * m.guardHp); }
+    if (type === 'harpoon') { st.range = Math.round(st.range * m.harpRange); st.dmg = Math.round(st.dmg * m.harpDmg); }
+    if (type === 'firework') { st.rad = Math.round(st.rad! * m.fwRad); }
+    return st;
+  }
+  towerCost(type: TowerType) { return Math.round(TDEF[type].cost * (type === 'firework' ? this.mods.fwCost : 1)); }
+  upCost(type: TowerType, level: number) { return Math.round(upgradeCost(type, level) * (type === 'firework' ? this.mods.fwCost : 1)); }
   buildTower(plot: Plot, type: TowerType) {
-    const def = TDEF[type];
-    if (plot.tower || this.gold < def.cost) return false;
-    this.gold -= def.cost;
-    const st = def.lv[0];
+    const cost = this.towerCost(type);
+    if (plot.tower || this.gold < cost) return false;
+    this.gold -= cost;
+    const st = this.towerStat(type, 0);
     const np = this.nearestPath(plot.x, plot.y);
     const t: Tower = {
       type, level: 1, cd: 0, ink: 0, aimAng: -Math.PI / 2, recoil: 0,
       range: st.range, dmg: st.dmg, rate: st.rate || 1, rad: st.rad || 0,
-      invested: def.cost, rallyX: np.x, rallyY: np.y, x: plot.x, y: plot.y, plot
+      invested: cost, rallyX: np.x, rallyY: np.y, x: plot.x, y: plot.y, plot
     };
     plot.tower = t;
     if (type === 'guard') {
-      for (let i = 0; i < 3; i++) this.guards.push(this.makeGuard(t, i));
+      for (let i = 0; i < this.mods.guardCount; i++) this.guards.push(this.makeGuard(t, i));
       if (!this.hints.guard) { this.hints.guard = true; this.showHint('卫兵会拦住敌人', 6); }
     }
     this.puff(plot.x, plot.y - 20, 8, '#e0cfae');
@@ -559,10 +573,10 @@ export class Game {
   upgradeTower(plot: Plot) {
     const t = plot.tower;
     if (!t || t.level >= 3) return false;
-    const cost = upgradeCost(t.type, t.level);
+    const cost = this.upCost(t.type, t.level);
     if (this.gold < cost) return false;
     this.gold -= cost; t.invested += cost; t.level++;
-    const st = TDEF[t.type].lv[t.level - 1];
+    const st = this.towerStat(t.type, t.level - 1);
     if (t.type === 'guard') {
       for (const g of this.guards) {
         if (g.plot === plot) { g.lvl = t.level; g.maxHp = st.hp!; g.hp = st.hp!; g.dmg = st.dmg; g.armor = st.armor!; g.regen = st.regen!; }
@@ -581,7 +595,7 @@ export class Game {
   sellTower(plot: Plot) {
     const t = plot.tower;
     if (!t) return;
-    this.gold += Math.floor(t.invested * 0.7);
+    this.gold += Math.floor(t.invested * this.mods.sell);
     this.goldBounce = 1;
     if (t.type === 'guard') {
       for (let i = this.guards.length - 1; i >= 0; i--) {
@@ -595,7 +609,7 @@ export class Game {
   setRally(plot: Plot, x: number, y: number) {
     const t = plot.tower;
     if (!t || t.type !== 'guard') return false;
-    if (dist(x, y, plot.x, plot.y) > TDEF.guard.lv[t.level - 1].range) return false;
+    if (dist(x, y, plot.x, plot.y) > this.towerStat('guard', t.level - 1).range) return false;
     const np = this.nearestPath(x, y);
     t.rallyX = np.x; t.rallyY = np.y;
     for (const g of this.guards) if (g.plot === plot) this.releaseTarget(g);
@@ -667,7 +681,11 @@ export class Game {
           }
         }
         if (hit || p.life <= 0) {
-          if (p.target && !p.target.dead && hit) { this.damageEnemy(p.target, p.dmg, 'phys'); this.sparks(p.x, p.y, 5, '#ffe9a8'); }
+          if (p.target && !p.target.dead && hit) {
+            const crit = this.mods.harpCrit > 0 && Math.random() < this.mods.harpCrit;
+            this.damageEnemy(p.target, p.dmg * (crit ? 2.5 : 1), 'phys', crit);
+            this.sparks(p.x, p.y, crit ? 12 : 5, crit ? '#ffb347' : '#ffe9a8');
+          }
           this.projectiles.splice(i, 1);
         }
       } else {
@@ -694,6 +712,7 @@ export class Game {
     for (let i = 0; i < 8; i++) this.addParticle(x, y, rnd(-40, 40), rnd(-70, -10), rnd(0.4, 0.8), rnd(6, 12), 'rgba(255,220,150,0.8)', 'smoke', -20);
     this.addParticle(x, y, 0, 0, 0.35, rad, '#fff3c0', 'ring', 0);
     if (this.booms.length < 12) this.booms.push({ x, y, rad, t: 0 });
+    if (this.mods.fwBurn && this.burns.length < 10) this.burns.push({ x, y, rad: rad * 0.85, t: 3, tick: 0 });
     this.shake = Math.max(this.shake, 4);
     this.sound('crackle');
   }
@@ -702,7 +721,7 @@ export class Game {
   castGull(x: number, y: number) {
     if (this.gullCd > 0) return false;
     this.gull = { x, y, t: 0, dur: 1.6, tickAcc: 0 };
-    this.gullCd = GULL_CD;
+    this.gullCd = this.mods.gullCd;
     this.sound('gull');
     for (let i = 0; i < 10; i++) {
       const ang = Math.random() * TAU;
@@ -716,7 +735,7 @@ export class Game {
       g.t += dt; g.tickAcc += dt;
       while (g.tickAcc >= 0.15) {
         g.tickAcc -= 0.15;
-        for (const e of this.enemies) if (!e.dead && dist(g.x, g.y, e.x, e.y) < GULL_R) this.damageEnemy(e, 11, 'phys');
+        for (const e of this.enemies) if (!e.dead && dist(g.x, g.y, e.x, e.y) < GULL_R) this.damageEnemy(e, 11 * this.mods.gullDmg, 'phys');
         for (let i = 0; i < 3; i++) {
           const a = Math.random() * TAU;
           this.addParticle(g.x + rnd(-50, 50), g.y + rnd(-30, 30), Math.cos(a) * rnd(20, 90), Math.sin(a) * rnd(20, 90) - 20, rnd(0.5, 1.0), rnd(2, 4), '#ffffff', 'feather', 30);
@@ -733,6 +752,18 @@ export class Game {
   }
 
   /* ---------- 主循环 ---------- */
+  updateBurns(dt: number) {
+    for (let i = this.burns.length - 1; i >= 0; i--) {
+      const b = this.burns[i];
+      b.t -= dt; b.tick += dt;
+      if (Math.random() < dt * 14) this.addParticle(b.x + rnd(-b.rad, b.rad) * 0.7, b.y + rnd(-b.rad, b.rad) * 0.35, rnd(-6, 6), rnd(-50, -25), rnd(0.35, 0.7), rnd(1.5, 3), Math.random() < 0.5 ? '#ffb347' : '#ff7a3c', 'dot', -20);
+      while (b.tick >= 0.5) {
+        b.tick -= 0.5;
+        for (const e of this.enemies) if (!e.dead && !e.flying && dist(b.x, b.y, e.x, e.y) < b.rad + e.r * 0.5) this.damageEnemy(e, 6, 'magic');
+      }
+      if (b.t <= 0) this.burns.splice(i, 1);
+    }
+  }
   updateEffects(dt: number) {
     for (let i = this.booms.length - 1; i >= 0; i--) { this.booms[i].t += dt; if (this.booms[i].t > 0.75) this.booms.splice(i, 1); }
     for (let i = this.particles.length - 1; i >= 0; i--) {
@@ -798,6 +829,7 @@ export class Game {
     this.updateTowers(dt);
     this.updateProjectiles(dt);
     this.updateGull(dt);
+    this.updateBurns(dt);
     this.updateEffects(dt);
     if (this.state === 'playing' && this.phase === 'wave' && this.spawnQueue.length === 0 && this.enemies.length === 0) {
       if (this.wave >= this.level.waves.length) this.victory();

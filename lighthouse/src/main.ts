@@ -3,6 +3,7 @@ import { BootScene } from './scenes/BootScene';
 import { TitleScene } from './scenes/TitleScene';
 import { MapScene } from './scenes/MapScene';
 import { GameScene } from './scenes/GameScene';
+import { TechScene } from './scenes/TechScene';
 import { RES } from './art/textures';
 import { AU } from './audio/sfx';
 
@@ -15,7 +16,7 @@ const game = new Phaser.Game({
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
   input: { activePointers: 3 },
   render: { antialias: true, powerPreference: 'high-performance' },
-  scene: [BootScene, TitleScene, MapScene, GameScene]
+  scene: [BootScene, TitleScene, MapScene, GameScene, TechScene]
 });
 
 (window as any).__game = game;

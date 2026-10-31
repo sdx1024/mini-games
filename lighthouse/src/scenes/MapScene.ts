@@ -1,6 +1,6 @@
 // @ts-nocheck
 import Phaser from 'phaser';
-import { setupCamera, progress, isUnlocked } from './common';
+import { setupCamera, progress, isUnlocked, starsAvailable, findEgg } from './common';
 import { img, text, uiTex, roundTex, parchTex, panelTex, makeButton, titleTex } from '../ui/kit';
 import { LEVELS } from '../data/levels';
 import { AU } from '../audio/sfx';
@@ -197,6 +197,17 @@ export class MapScene extends Phaser.Scene {
     text(this, 640, 40, '返回', 15);
     this.add.zone(640, 40, 64, 64).setInteractive({ useHandCursor: true }).on('pointerup', () => this.scene.start('Title'));
     back.setDepth(0);
+    makeButton(this, 448, 14, 150, 56, '科技树', '#3f6a80', 24, () => { AU.init(); AU.snap(); this.scene.start('Tech'); });
+    this.drawBadge();
+    // 彩蛋：连点最高的雪山 3 次会下雪
+    this.snow = []; this.snowTaps = [];
+    this.add.zone(560, 250, 120, 110).setInteractive().on('pointerup', () => {
+      const now = this.time.now;
+      this.snowTaps = this.snowTaps.filter(t => now - t < 1500).concat(now);
+      if (this.snowTaps.length < 3) return;
+      this.snowTaps = [];
+      this.startSnow();
+    });
 
     LEVELS.forEach((L, i) => {
       const [x, y] = L.mapPos;
@@ -220,6 +231,39 @@ export class MapScene extends Phaser.Scene {
     let last = 0;
     LEVELS.forEach((_, i) => { if (isUnlocked(i)) last = i; });
     this.select(last);
+  }
+  drawBadge() {
+    if (this.badge) this.badge.destroy();
+    const av = starsAvailable();
+    this.badge = this.add.container(0, 0).setDepth(3);
+    if (av > 0) {
+      this.badge.add(img(this, 578, 4, roundTex(this, 13, '#c23b2c')));
+      this.badge.add(text(this, 596, 22, '' + av, 16));
+    }
+  }
+  startSnow() {
+    AU.init(); AU.upgrade();
+    for (let i = 0; i < 160; i++) {
+      const f = this.add.circle(Phaser.Math.Between(0, 720), Phaser.Math.Between(-1280, 0), Phaser.Math.FloatBetween(1.2, 3), 0xffffff, Phaser.Math.FloatBetween(0.6, 0.95)).setDepth(50);
+      f.vy = Phaser.Math.FloatBetween(40, 90); f.vx = Phaser.Math.FloatBetween(-15, 15); f.ph = Math.random() * 6;
+      this.snow.push(f);
+    }
+    if (findEgg('snow')) this.eggBanner('山顶初雪');
+    else this.flash2('又下雪了');
+  }
+  eggBanner(name: string) {
+    const c = this.add.container(360, 560).setDepth(60);
+    c.add(img(this, -230, -50, parchTex(this, 460, 110)));
+    c.add(text(this, 0, -14, '发现彩蛋：' + name, 28, '#5a3a1a', 'center', false));
+    c.add(text(this, 0, 26, '科技星 +1', 22, '#3f8f4f', 'center', false));
+    c.setScale(0.6).setAlpha(0);
+    this.tweens.add({ targets: c, scale: 1, alpha: 1, duration: 300, ease: 'Back.out' });
+    this.tweens.add({ targets: c, alpha: 0, delay: 2600, duration: 500, onComplete: () => c.destroy() });
+    this.drawBadge();
+  }
+  flash2(s: string) {
+    const t = text(this, 360, 560, s, 28, '#ffffff').setDepth(60);
+    this.tweens.add({ targets: t, y: 520, alpha: 0, duration: 1600, onComplete: () => t.destroy() });
   }
   flash(s: string) {
     const t = text(this, 360, 1010, s, 24, '#ff9a9a');
@@ -249,5 +293,12 @@ export class MapScene extends Phaser.Scene {
     const old = this.card.destroy.bind(this.card);
     this.card.destroy = () => { b.zone.destroy(); old(); };
   }
-  update() { AU.intensity = 0; AU.scheduleMusic(); }
+  update(_t, dms) {
+    AU.intensity = 0; AU.scheduleMusic();
+    const dt = Math.min(0.1, dms / 1000);
+    for (const f of this.snow || []) {
+      f.ph += dt * 2; f.y += f.vy * dt; f.x += (f.vx + Math.sin(f.ph) * 12) * dt;
+      if (f.y > 1290) { f.y = -10; f.x = Phaser.Math.Between(0, 720); }
+    }
+  }
 }

@@ -1,7 +1,9 @@
 declare const process: { argv: string[] };
 import { Game } from '../src/sim/game';
 import { LEVELS } from '../src/data/levels';
-import { TDEF, upgradeCost, type TowerType } from '../src/data/units';
+import { type TowerType } from '../src/data/units';
+/* 第二个参数 all 表示科技全满，例如 npm run balance 3 all */
+const TECH_ARG = process.argv[3] === 'all' ? { guard: 3, harpoon: 3, firework: 3, hero: 3, logi: 3 } : {};
 
 type Strategy = { name: string; order: (g: Game) => [number, TowerType][]; skills: boolean; early: boolean; maxTowers?: number };
 
@@ -25,19 +27,19 @@ const STRATS: Strategy[] = [
 ];
 
 function run(levelIdx: number, s: Strategy) {
-  const g = new Game(LEVELS[levelIdx]);
+  const g = new Game(LEVELS[levelIdx], TECH_ARG);
   const order = s.order(g).slice(0, s.maxTowers ?? 99);
   let steps = 0;
   while (g.state === 'playing' && steps < 60 * 60 * 25) {
     let pending = false;
     for (const [pi, type] of order) {
       const pl = g.plots[pi];
-      if (!pl.tower) { if (g.gold >= TDEF[type].cost) g.buildTower(pl, type); pending = true; break; }
+      if (!pl.tower) { if (g.gold >= g.towerCost(type)) g.buildTower(pl, type); pending = true; break; }
     }
     if (!pending) {
       for (const [pi] of order) {
         const pl = g.plots[pi];
-        if (pl.tower && pl.tower.level < 3) { if (g.gold >= upgradeCost(pl.tower.type, pl.tower.level)) g.upgradeTower(pl); break; }
+        if (pl.tower && pl.tower.level < 3) { if (g.gold >= g.upCost(pl.tower.type, pl.tower.level)) g.upgradeTower(pl); break; }
       }
     }
     if (s.skills) {
