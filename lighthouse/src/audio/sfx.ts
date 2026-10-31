@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { assetUrl, hasInline } from '../util/assets';
 /* 合成音效和背景音乐（Web Audio），以后可以替换成真实录音文件 */
 export const AU: any = {
   ctx:null,master:null,musicGain:null,ready:false,noiseBuf:null,
@@ -158,6 +159,7 @@ const SAMPLE_GAP = { coin: 0.06, clang: 0.07, bow: 0.05, crackle: 0.08, snap: 0.
 const MUSIC_VOL = 0.42;
 
 function audioExt() {
+  if (hasInline) return 'm4a';
   try {
     const a = document.createElement('audio');
     if (a.canPlayType('audio/ogg; codecs="vorbis"')) return 'ogg';
@@ -175,7 +177,7 @@ Object.assign(AU, {
     const names = new Set();
     Object.values(SAMPLE_MAP).forEach(l => l.forEach(n => names.add(n)));
     names.forEach(n => {
-      fetch('audio/sfx/' + n + '.' + ext).then(r => (r.ok ? r.arrayBuffer() : null)).then(ab => {
+      fetch(assetUrl('audio/sfx/' + n + '.' + ext)).then(r => (r.ok ? r.arrayBuffer() : null)).then(ab => {
         if (!ab) return;
         this.raw[n] = ab;
         this.decodePending();
@@ -219,7 +221,7 @@ Object.assign(AU, {
     if (!this.wantTrack || !this.musicOn || !this.ready) return;
     let el = this.tracks[this.wantTrack];
     if (!el) {
-      el = new Audio('audio/music/' + this.wantTrack + '.' + audioExt());
+      el = new Audio(assetUrl('audio/music/' + this.wantTrack + '.' + audioExt()));
       el.loop = true;
       el.preload = 'auto';
       el.volume = MUSIC_VOL;

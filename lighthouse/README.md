@@ -44,7 +44,7 @@ npm run dev
 
 音效、音乐和部分界面素材来自 OpenGameArt.org，全部可以免费商用，其中 CC-BY 协议的需要署名，名单见 [CREDITS.md](CREDITS.md)。以后加新素材时，记得同时更新 `CREDITS.md` 和 `src/data/credits.ts`。
 
-`npm run build:single` 打出来的单文件版不带这些外部文件，会自动退回程序合成的音效和程序画的界面，玩法不受影响。
+`npm run build:single` 会把音效、音乐（m4a 格式）和界面图片一起内嵌进单个 HTML 文件（约 6MB），双击就能完整体验。
 
 ## 换成真实美术素材
 

@@ -1,6 +1,7 @@
 // @ts-nocheck
 import Phaser from 'phaser';
 import { RES } from '../art/textures';
+import { assetUrl, hasInline } from '../util/assets';
 import { panel, roundBtn, parchment, drawKeeperFace, menuIconDraw, drawHeart, drawCoinIcon, bigTitle, rr, ell, OL, hexMix, shade } from '../art/draw';
 
 export const FONT = '"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",system-ui,sans-serif';
@@ -42,6 +43,17 @@ export function rv(scene: Phaser.Scene, name: string) {
   return scene.textures.exists(k) ? (scene.textures.get(k).getSourceImage() as HTMLImageElement) : null;
 }
 export function loadUi(scene: Phaser.Scene) {
+  if (hasInline) {
+    /* Phaser 的加载器不接受 data: 地址，内嵌图片自己解码后再登记 */
+    return Promise.all(RV_FILES.map(n => new Promise<void>(res => {
+      const url = assetUrl('ui/ravenmore/' + n + '.png');
+      if (!url.startsWith('data:')) { res(); return; }
+      const im = new Image();
+      im.onload = () => { if (!scene.textures.exists('rv_' + n)) scene.textures.addImage('rv_' + n, im); res(); };
+      im.onerror = () => res();
+      im.src = url;
+    }))).then(() => {});
+  }
   return new Promise<void>(res => {
     RV_FILES.forEach(n => scene.load.image('rv_' + n, 'ui/ravenmore/' + n + '.png'));
     scene.load.once('complete', () => res());
