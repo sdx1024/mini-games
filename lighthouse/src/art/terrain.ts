@@ -16,7 +16,7 @@ const mixRgb = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t,
 const rgb = (a, al = 1) => `rgba(${a[0] | 0},${a[1] | 0},${a[2] | 0},${al})`;
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
-function makeNoise(seed) {
+export function makeNoise(seed) {
   const hash = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7 + seed * 0.013) * 43758.5453; return s - Math.floor(s); };
   const n = (x, y) => {
     const ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy;
@@ -28,6 +28,55 @@ function makeNoise(seed) {
 }
 
 const GRASS_DEEP = hexRgb('#3d5a2a'), GRASS_DARK = hexRgb('#4c6b31'), GRASS_MID = hexRgb('#617f3a'), GRASS_LIGHT = hexRgb('#7d9346'), GRASS_DRY = hexRgb('#8f8a52');
+
+
+const leafCols = (tone) => ({
+  base: mixRgb(hexRgb('#263f1d'), hexRgb('#3a5726'), tone),
+  mid: mixRgb(hexRgb('#365a26'), hexRgb('#55782f'), tone),
+  hi: mixRgb(hexRgb('#4f7a33'), hexRgb('#7c9a43'), tone)
+});
+/* 一团树冠：没有粗黑描边，靠深浅三层颜色和高光表现体积 */
+export function drawCanopy(c, x, y, r, tone) {
+  const C = leafCols(tone);
+  c.fillStyle = rgb(C.base); ell(c, x, y, r, r * 0.92); c.fill();
+  c.strokeStyle = 'rgba(18,30,12,0.55)'; c.lineWidth = Math.max(0.6, r / 18); c.stroke();
+  c.fillStyle = rgb(C.mid); ell(c, x - r * 0.14, y - r * 0.2, r * 0.78, r * 0.7); c.fill();
+  c.fillStyle = rgb(C.hi, 0.85);
+  for (let i = 0; i < 4; i++) { const a = srange(3.5, 5.1), d = r * srange(0.25, 0.6); ell(c, x + Math.cos(a) * d, y + Math.sin(a) * d * 0.9, r * srange(0.16, 0.28), r * srange(0.12, 0.2)); c.fill(); }
+  c.fillStyle = rgb(C.base, 0.6);
+  for (let i = 0; i < 3; i++) { const a = srange(0.2, 1.6), d = r * srange(0.35, 0.7); ell(c, x + Math.cos(a) * d, y + Math.sin(a) * d, r * 0.18, r * 0.14); c.fill(); }
+}
+export function drawPineTop(c, x, y, r, tone) {
+  const C = leafCols(tone * 0.6);
+  for (let i = 0; i < 3; i++) {
+    const w = r * (1 - i * 0.24), yb = y + r * 0.5 - i * r * 0.55;
+    c.beginPath(); c.moveTo(x - w, yb); c.quadraticCurveTo(x - w * 0.3, yb - r * 0.4, x, yb - r * 0.95); c.quadraticCurveTo(x + w * 0.3, yb - r * 0.4, x + w, yb); c.closePath();
+    c.fillStyle = rgb(i ? C.mid : C.base); c.fill();
+    c.strokeStyle = 'rgba(18,30,12,0.55)'; c.lineWidth = Math.max(0.6, r / 18); c.stroke();
+    c.fillStyle = rgb(C.hi, 0.5); ell(c, x - w * 0.35, yb - r * 0.3, w * 0.25, r * 0.12, -0.4); c.fill();
+  }
+}
+/* 手绘感草地：多层噪声混合几种草色，返回一张低分辨率画布，用时放大绘制 */
+export function paintGrass(noise, gw, gh, Wd, Hd) {
+  const gcv = document.createElement('canvas'); gcv.width = gw; gcv.height = gh;
+  const gctx = gcv.getContext('2d');
+  const img = gctx.createImageData(gw, gh), dd = img.data;
+  for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) {
+    const wx = x * Wd / gw, wy = y * Hd / gh;
+    const n1 = noise(wx / 210, wy / 210, 3), n2 = noise(wx / 55 + 40, wy / 55 + 40, 2), n3 = noise(wx / 150 + 90, wy / 150 + 90, 2);
+    const t = n1 * 0.75 + n2 * 0.25;
+    let col = mixRgb(GRASS_DEEP, GRASS_DARK, smooth(0.25, 0.42, t));
+    col = mixRgb(col, GRASS_MID, smooth(0.42, 0.56, t));
+    col = mixRgb(col, GRASS_LIGHT, smooth(0.6, 0.78, t) * 0.6);
+    col = mixRgb(col, GRASS_DRY, smooth(0.62, 0.8, n3) * 0.55);
+    const light = 1.07 - 0.16 * (wx / Wd * 0.35 + wy / Hd * 0.65);
+    const j = (Math.random() - 0.5) * 6;
+    const i4 = (y * gw + x) * 4;
+    dd[i4] = col[0] * light + j; dd[i4 + 1] = col[1] * light + j; dd[i4 + 2] = col[2] * light + j; dd[i4 + 3] = 255;
+  }
+  gctx.putImageData(img, 0, 0);
+  return gcv;
+}
 
 export function buildTerrain(game: Game, res: number): HTMLCanvasElement {
   const L = game.level, T = L.terrain;
@@ -57,24 +106,7 @@ export function buildTerrain(game: Game, res: number): HTMLCanvasElement {
   };
 
   /* ---------- 地面：逐像素混合几种草色，再整体模糊一点，形成手绘的大色块 ---------- */
-  const gw = 360, gh = 640;
-  const gcv = document.createElement('canvas'); gcv.width = gw; gcv.height = gh;
-  const gctx = gcv.getContext('2d');
-  const img = gctx.createImageData(gw, gh), dd = img.data;
-  for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) {
-    const wx = x * W / gw, wy = y * H / gh;
-    const n1 = noise(wx / 210, wy / 210, 3), n2 = noise(wx / 55 + 40, wy / 55 + 40, 2), n3 = noise(wx / 150 + 90, wy / 150 + 90, 2);
-    const t = n1 * 0.75 + n2 * 0.25;
-    let col = mixRgb(GRASS_DEEP, GRASS_DARK, smooth(0.25, 0.42, t));
-    col = mixRgb(col, GRASS_MID, smooth(0.42, 0.56, t));
-    col = mixRgb(col, GRASS_LIGHT, smooth(0.6, 0.78, t) * 0.6);
-    col = mixRgb(col, GRASS_DRY, smooth(0.62, 0.8, n3) * 0.55);
-    const light = 1.07 - 0.16 * (wx / W * 0.35 + wy / H * 0.65);
-    const j = (Math.random() - 0.5) * 6;
-    const i4 = (y * gw + x) * 4;
-    dd[i4] = col[0] * light + j; dd[i4 + 1] = col[1] * light + j; dd[i4 + 2] = col[2] * light + j; dd[i4 + 3] = 255;
-  }
-  gctx.putImageData(img, 0, 0);
+  const gcv = paintGrass(noise, 360, 640, W, H);
   c.imageSmoothingEnabled = true;
   c.drawImage(gcv, 0, 0, W, H);
 
@@ -224,39 +256,14 @@ export function buildTerrain(game: Game, res: number): HTMLCanvasElement {
   for (const k of shrubs) { ell(c, k.x + 3, k.y + 5, k.r * 1.2, k.r * 0.7); c.fill(); }
 
   const items = [];
-  const leafCols = (tone) => ({
-    base: mixRgb(hexRgb('#263f1d'), hexRgb('#3a5726'), tone),
-    mid: mixRgb(hexRgb('#365a26'), hexRgb('#55782f'), tone),
-    hi: mixRgb(hexRgb('#4f7a33'), hexRgb('#7c9a43'), tone)
-  });
-  const canopy = (x, y, r, tone) => {
-    const C = leafCols(tone);
-    c.fillStyle = rgb(C.base); ell(c, x, y, r, r * 0.92); c.fill();
-    c.strokeStyle = 'rgba(18,30,12,0.55)'; c.lineWidth = 1; c.stroke();
-    c.fillStyle = rgb(C.mid); ell(c, x - r * 0.14, y - r * 0.2, r * 0.78, r * 0.7); c.fill();
-    c.fillStyle = rgb(C.hi, 0.85);
-    for (let i = 0; i < 4; i++) { const a = srange(3.5, 5.1), d = r * srange(0.25, 0.6); ell(c, x + Math.cos(a) * d, y + Math.sin(a) * d * 0.9, r * srange(0.16, 0.28), r * srange(0.12, 0.2)); c.fill(); }
-    c.fillStyle = rgb(C.base, 0.6);
-    for (let i = 0; i < 3; i++) { const a = srange(0.2, 1.6), d = r * srange(0.35, 0.7); ell(c, x + Math.cos(a) * d, y + Math.sin(a) * d, r * 0.18, r * 0.14); c.fill(); }
-  };
-  const pineTop = (x, y, r, tone) => {
-    const C = leafCols(tone * 0.6);
-    for (let i = 0; i < 3; i++) {
-      const w = r * (1 - i * 0.24), yb = y + r * 0.5 - i * r * 0.55;
-      c.beginPath(); c.moveTo(x - w, yb); c.quadraticCurveTo(x - w * 0.3, yb - r * 0.4, x, yb - r * 0.95); c.quadraticCurveTo(x + w * 0.3, yb - r * 0.4, x + w, yb); c.closePath();
-      c.fillStyle = rgb(i ? C.mid : C.base); c.fill();
-      c.strokeStyle = 'rgba(18,30,12,0.55)'; c.lineWidth = 1; c.stroke();
-      c.fillStyle = rgb(C.hi, 0.5); ell(c, x - w * 0.35, yb - r * 0.3, w * 0.25, r * 0.12, -0.4); c.fill();
-    }
-  };
-  for (const k of clumps) items.push({ y: k.y, f: () => (k.pine ? pineTop(k.x, k.y, k.r * 1.05, k.tone) : canopy(k.x, k.y, k.r, k.tone)) });
-  for (const k of shrubs) items.push({ y: k.y, f: () => canopy(k.x, k.y, k.r, 0.6 + k.tone * 0.4) });
+  for (const k of clumps) items.push({ y: k.y, f: () => (k.pine ? drawPineTop(c, k.x, k.y, k.r * 1.05, k.tone) : drawCanopy(c, k.x, k.y, k.r, k.tone)) });
+  for (const k of shrubs) items.push({ y: k.y, f: () => drawCanopy(c, k.x, k.y, k.r, 0.6 + k.tone * 0.4) });
   for (const t of loners) items.push({
     y: t.y, f: () => {
       c.fillStyle = 'rgba(14,26,10,0.32)'; ell(c, t.x + 8, t.y + 3, 22, 8); c.fill();
       c.fillStyle = '#4a3423'; c.beginPath(); c.moveTo(t.x - 3.5, t.y + 2); c.lineTo(t.x - 2, t.y - 22); c.lineTo(t.x + 2, t.y - 22); c.lineTo(t.x + 4, t.y + 2); c.closePath(); c.fill();
       const tone = srnd() * 0.6 + 0.3;
-      for (const [ox, oy, r] of [[-10, -30, 12], [10, -31, 12], [0, -42, 14], [0, -28, 13]]) canopy(t.x + ox, t.y + oy, r, tone);
+      for (const [ox, oy, r] of [[-10, -30, 12], [10, -31, 12], [0, -42, 14], [0, -28, 13]]) drawCanopy(c, t.x + ox, t.y + oy, r, tone);
     }
   });
   // 岸边礁石和零散石头：数量少、描边浅
